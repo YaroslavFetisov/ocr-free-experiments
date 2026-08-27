@@ -1,0 +1,37 @@
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Model Checkpoints, Weights & Large Artifacts
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+results/checkpoints/
+results/logs/
+runs/
+
+# Large generated datasets & benchmark image caches (keep metadata.json and summary)
+results/benchmark_2166/images/
+/data/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

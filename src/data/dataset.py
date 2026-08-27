@@ -1,0 +1,171 @@
+"""
+PyTorch Dataset and Collator for Multimodal Document AI.
+Integrates Qwen2-VL dynamic resolution budgeting and on-the-fly or static synthetic degradation.
+"""
+
+import os
+from typing import List, Dict, Any, Optional, Union
+from PIL import Image
+
+try:
+    import torch
+    from torch.utils.data import Dataset
+    _TORCH_AVAILABLE = True
+except ImportError:
+    _TORCH_AVAILABLE = False
+    class Dataset:  # type: ignore
+        """Fallback Dataset class when PyTorch is not yet installed."""
+        pass
+
+from .schemas import DocumentSample
+from ..augmentations.degradations import apply_degradation, DegradationLevel
+
+
+class MultimodalDocumentDataset(Dataset):
+    """
+    Unified Dataset for SROIE, FUNSD, and synthetic benchmark samples.
+    Supports controlled synthetic degradation (L0-L5) and dynamic image budgeting.
+    """
+
+    def __init__(
+        self,
+        samples: List[DocumentSample],
+        degradation_level: Optional[Union[DegradationLevel, str]] = None,
+        processor: Optional[Any] = None,
+        max_pixels: int = 589824,  # 768 * 768
+        min_pixels: int = 65536,   # 256 * 256
+        seed: int = 42
+    ):
+        self.samples = samples
+        self.degradation_level = degradation_level
+        self.processor = processor
+        self.max_pixels = max_pixels
+        self.min_pixels = min_pixels
+        self.seed = seed
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def _load_image(self, sample: DocumentSample, idx: int) -> Image.Image:
+        """Loads image from path or creates fallback placeholder."""
+        if sample.image_path and os.path.exists(sample.image_path):
+            img = Image.open(sample.image_path).convert("RGB")
+        else:
+            # Create a simple fallback image if path is not local
+            from ..augmentations.visualize_degradations import create_synthetic_document_sample
+            img = create_synthetic_document_sample()
+        return img
+
+    def __getitem__(self, idx: int) -> Dict[str, Any]:
+        sample = self.samples[idx]
+        image = self._load_image(sample, idx)
+
+        # Apply degradation if requested
+        if self.degradation_level is not None:
+            if str(self.degradation_level).lower() == "random":
+                # Pick random level L0..L5 for data augmentation during training
+                chosen_level = list(DegradationLevel)[idx % len(DegradationLevel)]
+            else:
+                chosen_level = self.degradation_level
+            
+            item_seed = self.seed + idx
+            image = apply_degradation(image, level=chosen_level, seed=item_seed)
+
+        prompt_text = sample.get_prompt_text()
+        target_text = sample.get_ground_truth_target_text()
+
+        return {
+            "id": sample.id,
+            "image": image,
+            "prompt_text": prompt_text,
+            "target_text": target_text,
+            "target_json": sample.target_json,
+            "grounding_bboxes": sample.grounding_bboxes,
+            "task_name": sample.task_name
+        }
+
+
+class DocumentDataCollator:
+    """
+    Data collator for batching and formatting multimodal inputs for Qwen2-VL.
+    Properly masks prompt tokens in labels with -100 for autoregressive training.
+    """
+
+    def __init__(self, processor: Any, max_length: int = 2048):
+        if not _TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch is required to use DocumentDataCollator.")
+        self.processor = processor
+        self.max_length = max_length
+        # Ensure right padding for training so label prompt masking [:prompt_len] starts from index 0
+        if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
+            self.processor.tokenizer.padding_side = "right"
+
+    def __call__(self, batch: List[Dict[str, Any]]) -> Dict[str, Any]:
+        import torch
+
+        images = [item["image"] for item in batch]
+        prompt_texts = [item["prompt_text"] for item in batch]
+        target_texts = [item["target_text"] for item in batch]
+        target_jsons = [item["target_json"] for item in batch]
+        grounding_bboxes = [item["grounding_bboxes"] for item in batch]
+        sample_ids = [item["id"] for item in batch]
+
+        # Construct conversational messages for Qwen2-VL chat template
+        conversations = []
+        for p, t in zip(prompt_texts, target_texts):
+            messages = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image"},
+                        {"type": "text", "text": p}
+                    ]
+                },
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "text", "text": t}
+                    ]
+                }
+            ]
+            conversations.append(messages)
+
+        # Apply chat template
+        texts = [
+            self.processor.apply_chat_template(conv, tokenize=False, add_generation_prompt=False)
+            for conv in conversations
+        ]
+
+        # Process multimodal inputs
+        inputs = self.processor(
+            text=texts,
+            images=images,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=self.max_length
+        )
+
+        # Build labels with prompt masking (-100)
+        labels = inputs["input_ids"].clone()
+        
+        # Assistant start token for Qwen2 (<|im_start|>assistant\n)
+        for i, conv in enumerate(conversations):
+            prompt_only_conv = [conv[0]]
+            prompt_str = self.processor.apply_chat_template(prompt_only_conv, tokenize=False, add_generation_prompt=True)
+            prompt_tokenized = self.processor.tokenizer(prompt_str, return_tensors="pt")
+            prompt_len = prompt_tokenized.input_ids.shape[1]
+
+            # Mask out the prompt tokens in labels
+            labels[i, :prompt_len] = -100
+
+        # Replace tokenizer padding token in labels with -100
+        if self.processor.tokenizer.pad_token_id is not None:
+            labels[labels == self.processor.tokenizer.pad_token_id] = -100
+
+        inputs["labels"] = labels
+        inputs["sample_ids"] = sample_ids
+        inputs["target_jsons"] = target_jsons
+        inputs["grounding_bboxes"] = grounding_bboxes
+
+        return inputs

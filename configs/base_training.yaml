@@ -1,0 +1,80 @@
+# Base Training Configuration for OCR-free VLM Document AI
+# Model: Qwen2-VL-2B-Instruct with Targeted Cross-Modal LoRA and Geometry-Aware Loss
+
+experiment:
+  name: "qwen2_vl_2b_targeted_lora_geoloss"
+  seed: 42
+  output_dir: "experiments/results/checkpoints"
+  logging_dir: "experiments/results/logs"
+  benchmark_dir: "experiments/results/benchmark_2166"
+
+model:
+  model_name_or_path: "Qwen/Qwen2-VL-2B-Instruct"
+  torch_dtype: "bfloat16"
+  attn_implementation: "sdpa" # Fallback to "sdpa" if FlashAttention-2 is unavailable
+  quantization:
+    load_in_4bit: true
+    bnb_4bit_quant_type: "nf4"
+    bnb_4bit_use_double_quant: true
+    bnb_4bit_compute_dtype: "bfloat16"
+  vision:
+    min_pixels: 65536     # 256 * 256
+    max_pixels: 589824    # 768 * 768 (strictly controls VRAM <= 8GB)
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: "none"
+  task_type: "CAUSAL_LM"
+  # Targeted cross-modal adapter modules (LLM Decoder + Modal Projector)
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+    - "visual.merger.mlp.0"
+    - "visual.merger.mlp.2"
+
+loss:
+  name: "geometry_aware_loss"
+  lambda_max: 0.1
+  e_warmup: 2
+  mu_l1: 1.0
+  bbox_coord_scale: 1000.0
+
+training:
+  num_train_epochs: 8
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  lr_scheduler_type: "cosine"
+  gradient_checkpointing: true
+  max_grad_norm: 1.0
+  logging_steps: 10
+  eval_steps: 50
+  save_steps: 100
+  save_total_limit: 3
+
+data:
+  sroie:
+    dataset_name: "sroie"
+    train_split: "train"
+    test_split: "test"
+  funsd:
+    dataset_name: "funsd"
+    train_split: "train"
+    test_split: "test"
+  degradation_levels:
+    - "L0"
+    - "L1"
+    - "L2"
+    - "L3"
+    - "L4"
+    - "L5"

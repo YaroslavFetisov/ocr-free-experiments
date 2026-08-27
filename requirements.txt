@@ -1,0 +1,34 @@
+# Core Deep Learning & CUDA
+torch>=2.2.0
+torchvision>=0.17.0
+accelerate>=0.33.0
+
+# VLM Backbone & Parameter-Efficient Fine-Tuning (PEFT)
+transformers>=4.45.0
+peft>=0.12.0
+bitsandbytes>=0.43.0
+
+# Data Processing & Parsing
+datasets>=2.18.0
+pydantic>=2.6.0
+json_repair>=0.25.0
+pyyaml>=6.0.1
+tqdm>=4.66.0
+
+# Computer Vision & Controlled Degradation Pipeline (Albumentations L0-L5)
+albumentations>=1.4.0
+opencv-python-headless>=4.9.0
+pillow>=10.2.0
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Evaluation Metrics & Structure Matching
+scikit-learn>=1.4.0
+rapidfuzz>=3.6.0
+editdistance>=0.8.1
+zss>=1.2.0
+
+# Experiment Tracking & Visualization
+tensorboard>=2.16.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
