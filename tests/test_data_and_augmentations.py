@@ -11,23 +11,44 @@ import numpy as np
 from PIL import Image
 from pydantic import ValidationError
 
-# Ensure project root is in sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+# Ensure both experiments directory and project root are in sys.path
+_this_dir = os.path.dirname(os.path.abspath(__file__))
+_exp_dir = os.path.abspath(os.path.join(_this_dir, ".."))
+_root_dir = os.path.abspath(os.path.join(_this_dir, "../.."))
+for p in [_exp_dir, _root_dir]:
+    if p not in sys.path:
+        sys.path.insert(0, p)
 
-from experiments.src.augmentations.degradations import (
-    DegradationLevel,
-    apply_degradation,
-    build_degradation_pipeline
-)
-from experiments.src.augmentations.visualize_degradations import (
-    create_synthetic_document_sample,
-    generate_degradation_grid
-)
-from experiments.src.data.schemas import BoundingBox, DocumentSample
-from experiments.src.data.sroie_parser import SROIEParser, sanitize_text
-from experiments.src.data.funsd_parser import FUNSDParser
-from experiments.src.data.wildreceipt_parser import WildReceiptParser
-from experiments.src.data.dataset import MultimodalDocumentDataset
+try:
+    from src.augmentations.degradations import (
+        DegradationLevel,
+        apply_degradation,
+        build_degradation_pipeline
+    )
+    from src.augmentations.visualize_degradations import (
+        create_synthetic_document_sample,
+        generate_degradation_grid
+    )
+    from src.data.schemas import BoundingBox, DocumentSample
+    from src.data.sroie_parser import SROIEParser, sanitize_text
+    from src.data.funsd_parser import FUNSDParser
+    from src.data.wildreceipt_parser import WildReceiptParser
+    from src.data.dataset import MultimodalDocumentDataset
+except ImportError:
+    from experiments.src.augmentations.degradations import (
+        DegradationLevel,
+        apply_degradation,
+        build_degradation_pipeline
+    )
+    from experiments.src.augmentations.visualize_degradations import (
+        create_synthetic_document_sample,
+        generate_degradation_grid
+    )
+    from experiments.src.data.schemas import BoundingBox, DocumentSample
+    from experiments.src.data.sroie_parser import SROIEParser, sanitize_text
+    from experiments.src.data.funsd_parser import FUNSDParser
+    from experiments.src.data.wildreceipt_parser import WildReceiptParser
+    from experiments.src.data.dataset import MultimodalDocumentDataset
 
 
 class TestBoundingBoxAndSchemas(unittest.TestCase):
