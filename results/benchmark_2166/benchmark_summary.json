@@ -12,5 +12,5 @@
   ],
   "samples_per_level": 361,
   "seed": 42,
-  "metadata_file": "experiments/results/benchmark_2166\\metadata.json"
+  "metadata_file": "results/benchmark_2166/metadata.json"
 }

@@ -62,7 +62,7 @@ def create_synthetic_document_sample(seed: int = 42) -> Image.Image:
 
 def generate_degradation_grid(
     image: Optional[Union[Image.Image, str]] = None,
-    output_path: str = "experiments/results/degradation_comparison_grid.png",
+    output_path: str = "results/degradation_comparison_grid.png",
     seed: int = 42
 ) -> str:
     """

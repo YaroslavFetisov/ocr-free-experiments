@@ -4,9 +4,9 @@
 experiment:
   name: "qwen2_vl_2b_targeted_lora_geoloss"
   seed: 42
-  output_dir: "experiments/results/checkpoints"
-  logging_dir: "experiments/results/logs"
-  benchmark_dir: "experiments/results/benchmark_2166"
+  output_dir: "results/checkpoints"
+  logging_dir: "results/logs"
+  benchmark_dir: "results/benchmark_2166"
 
 model:
   model_name_or_path: "Qwen/Qwen2-VL-2B-Instruct"
