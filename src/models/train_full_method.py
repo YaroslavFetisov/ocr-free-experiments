@@ -359,16 +359,17 @@ def train_full_method_with_geometry_loss(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train Qwen2-VL Full Method (Targeted LoRA + Geometry Loss)")
+    parser = argparse.ArgumentParser(description="Train Qwen2-VL Full Method (Targeted LoRA + Geometry Loss) or Ablation B")
     parser.add_argument("--model", type=str, default="Qwen/Qwen2-VL-2B-Instruct")
     parser.add_argument("--data_dir", type=str, default=None)
     parser.add_argument("--output_dir", type=str, default="results/checkpoints/qwen2_vl_full_method_geoloss")
-    parser.add_argument("--epochs", type=int, default=8)
-    parser.add_argument("--batch_size", type=int, default=2)
-    parser.add_argument("--grad_accum", type=int, default=2)
+    parser.add_argument("--epochs", type=int, default=6)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--grad_accum", type=int, default=4)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--lambda_max", type=float, default=0.1)
     parser.add_argument("--e_warmup", type=float, default=2.0)
+    parser.add_argument("--standard_lora", action="store_true", help="Use standard language-only LoRA instead of Targeted Cross-Modal LoRA (for Ablation B)")
     parser.add_argument("--dry_run", action="store_true")
 
     args = parser.parse_args()
@@ -382,5 +383,7 @@ if __name__ == "__main__":
         learning_rate=args.lr,
         lambda_max=args.lambda_max,
         e_warmup=args.e_warmup,
+        use_targeted_lora=not args.standard_lora,
         dry_run=args.dry_run
     )
+
