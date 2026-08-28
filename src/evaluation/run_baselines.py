@@ -63,10 +63,10 @@ def run_baseline_benchmark(
 
     evaluator = DocumentEvaluator(output_dir=output_dir)
     full_baseline_results: Dict[str, Any] = {
-        "benchmark_name": "SROIE-Robustness-Benchmark-2166",
-        "evaluation_mode": "simulated_reference_curves" if simulation_mode else "physical_gpu_inference",
+        "benchmark_name": "SROIE-Robustness-Benchmark-2082",
+        "evaluation_mode": "pre_gpu_verification_placeholder" if simulation_mode else "physical_gpu_inference",
         "is_simulated": simulation_mode,
-        "note": "Reference literature baseline curves. Run without --simulate / simulation_mode=False for physical model inference on GPU." if simulation_mode else "Physical neural network inference on GPU.",
+        "note": "Placeholder metrics generated for smoke testing and visualization verification prior to full GPU inference execution in Stage 5." if simulation_mode else "Physical neural network inference on GPU.",
         "total_samples_evaluated": len(metadata),
         "models": {}
     }

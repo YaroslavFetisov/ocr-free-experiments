@@ -131,23 +131,20 @@ class SROIEParser:
     def parse_from_huggingface(self, split: str = "train", limit: Optional[int] = None) -> List[DocumentSample]:
         """
         Loads and parses real SROIE dataset using Hugging Face datasets library.
-        Supports modern parquet mirrors ('arvindrajan92/sroie_document_understanding')
-        with real scan images and bounding box annotations.
+        Uses 'rth/sroie-2019-v2' (626 train / 347 test) and 'arvindrajan92/sroie_document_understanding'.
         """
         from datasets import load_dataset
 
         dataset_candidates = [
+            "rth/sroie-2019-v2",
             "arvindrajan92/sroie_document_understanding",
-            "pierreguillou/sroie_task3",
-            "darentang/sroie",
-            "katanaml/sroie-task3"
+            "pierreguillou/sroie_task3"
         ]
 
         hf_data = None
         chosen_candidate = None
         for candidate in dataset_candidates:
             try:
-                # Try loading without trust_remote_code for modern parquet datasets
                 if candidate == "arvindrajan92/sroie_document_understanding":
                     hf_data = load_dataset(candidate, split="train")
                 else:
@@ -165,8 +162,63 @@ class SROIEParser:
 
         samples: List[DocumentSample] = []
 
-        if chosen_candidate == "arvindrajan92/sroie_document_understanding":
-            # Dataset has 652 total samples. Partition into train (0..500) and test (500..652)
+        if chosen_candidate == "rth/sroie-2019-v2":
+            for idx, row in enumerate(hf_data):
+                if limit and idx >= limit:
+                    break
+
+                img = row["image"]
+                w, h = img.size
+                objects = row.get("objects", {})
+                entities = objects.get("entities", {})
+                
+                target: Dict[str, str] = {
+                    "company": sanitize_text(str(entities.get("company", ""))),
+                    "date": sanitize_text(str(entities.get("date", ""))),
+                    "address": sanitize_text(str(entities.get("address", ""))),
+                    "total": sanitize_text(str(entities.get("total", "")))
+                }
+                
+                # Extract word-level bboxes to compute entity bounding boxes
+                token_boxes = objects.get("bbox", [])
+                token_texts = objects.get("text", [])
+                
+                bboxes: Dict[str, List[int]] = {k: [0, 0, 0, 0] for k in self.TARGET_FIELDS}
+                
+                for k, target_val in target.items():
+                    if not target_val:
+                        continue
+                    matched_boxes = []
+                    # Find tokens that appear in the target string
+                    for t_text, t_box in zip(token_texts, token_boxes):
+                        clean_t = sanitize_text(str(t_text))
+                        if clean_t and (clean_t in target_val or target_val in clean_t):
+                            if len(t_box) == 2 and isinstance(t_box[0], list):
+                                xs = t_box[0]
+                                ys = t_box[1]
+                                matched_boxes.append((min(xs), min(ys), max(xs), max(ys)))
+                            elif len(t_box) == 4:
+                                matched_boxes.append((t_box[0], t_box[1], t_box[2], t_box[3]))
+                                
+                    if matched_boxes:
+                        min_x = min(b[0] for b in matched_boxes)
+                        min_y = min(b[1] for b in matched_boxes)
+                        max_x = max(b[2] for b in matched_boxes)
+                        max_y = max(b[3] for b in matched_boxes)
+                        norm_bbox = BoundingBox.from_xyxy_absolute(min_x, min_y, max_x, max_y, w, h)
+                        bboxes[k] = norm_bbox.to_list()
+
+                sample_id = f"sroie_{split}_{idx:04d}"
+                doc_sample = DocumentSample(
+                    id=sample_id,
+                    target_json=target,
+                    grounding_bboxes=bboxes,
+                    task_name="sroie_receipt_extraction"
+                )
+                doc_sample._pil_image = img
+                samples.append(doc_sample)
+
+        elif chosen_candidate == "arvindrajan92/sroie_document_understanding":
             total_len = len(hf_data)
             split_start = 0 if split == "train" else 500
             split_end = 500 if split == "train" else total_len
@@ -229,7 +281,7 @@ class SROIEParser:
                     grounding_bboxes=bboxes,
                     task_name="sroie_receipt_extraction"
                 )
-                doc_sample._pil_image = img  # store reference to image
+                doc_sample._pil_image = img
                 samples.append(doc_sample)
         else:
             for idx, row in enumerate(hf_data):
@@ -239,7 +291,6 @@ class SROIEParser:
                 sample_id = row.get("id", f"sroie_{split}_{idx}")
                 image = row["image"]
                 
-                # Extract key-value annotations
                 if "company" in row or "total" in row:
                     kv = {k: row.get(k, "") for k in self.TARGET_FIELDS}
                 elif "target" in row and isinstance(row["target"], dict):
@@ -258,6 +309,7 @@ class SROIEParser:
                 samples.append(doc_sample)
 
         return samples
+
 
 
     def parse_from_local(self, split_dir: str) -> List[DocumentSample]:
