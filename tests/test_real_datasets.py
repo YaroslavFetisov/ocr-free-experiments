@@ -37,9 +37,10 @@ class TestRealDatasetsIntegration(unittest.TestCase):
         self.assertNotIn("RETAIL STORE", sample.target_json["company"])
         self.assertNotIn("COMMERCIAL AVENUE", sample.target_json.get("address", ""))
         
-        # Verify real PIL image
-        self.assertTrue(hasattr(sample, "_pil_image") and sample._pil_image is not None)
-        w, h = sample._pil_image.size
+        # Verify real image is cached and accessible on disk
+        self.assertTrue(sample.image_path and os.path.exists(sample.image_path))
+        loaded_img = Image.open(sample.image_path)
+        w, h = loaded_img.size
         self.assertGreater(w, 100)
         self.assertGreater(h, 100)
 
@@ -51,11 +52,11 @@ class TestRealDatasetsIntegration(unittest.TestCase):
         sample = samples[0]
         self.assertIsInstance(sample, DocumentSample)
         self.assertIn("total", sample.target_json)
-        self.assertTrue(hasattr(sample, "_pil_image"))
-        self.assertGreater(sample._pil_image.size[0], 0)
+        self.assertTrue(sample.image_path and os.path.exists(sample.image_path))
+        self.assertGreater(Image.open(sample.image_path).size[0], 0)
 
     def test_multimodal_dataset_loads_genuine_pil_image(self):
-        """Verify MultimodalDocumentDataset loads genuine scan from _pil_image rather than falling back."""
+        """Verify MultimodalDocumentDataset loads genuine scan from image_path rather than falling back."""
         from src.data.dataset import MultimodalDocumentDataset
         samples = self.sroie_parser.parse_from_huggingface(split="train", limit=3)
         dataset = MultimodalDocumentDataset(samples)
@@ -63,7 +64,7 @@ class TestRealDatasetsIntegration(unittest.TestCase):
         item = dataset[0]
         self.assertIn("image", item)
         self.assertIsInstance(item["image"], Image.Image)
-        self.assertEqual(item["image"].size, samples[0]._pil_image.size)
+        self.assertEqual(item["image"].size, Image.open(samples[0].image_path).size)
         self.assertNotEqual(item["image"].size, (600, 800))  # Not synthetic fallback
 
     def test_benchmark_2082_suite_integrity(self):

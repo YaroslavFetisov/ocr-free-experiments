@@ -47,8 +47,8 @@ def train_baseline_lora(
     sroie_data_dir: Optional[str] = None,
     output_dir: str = "results/checkpoints/qwen2_vl_standard_lora",
     epochs: int = 6,
-    batch_size: int = 2,
-    gradient_accumulation_steps: int = 2,  # Effective batch size = 4
+    batch_size: int = 1,
+    gradient_accumulation_steps: int = 4,  # Effective batch size = 4
     learning_rate: float = 2e-4,
     lora_r: int = 16,
     lora_alpha: int = 32,
@@ -98,11 +98,11 @@ def train_baseline_lora(
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
 
-    # 2. Setup AutoProcessor
+    # 2. Setup AutoProcessor (max_pixels = 768 * 768 = 589824 per ROADMAP Rule 3)
     processor = AutoProcessor.from_pretrained(
         model_name_or_path,
-        min_pixels=65536,
-        max_pixels=589824
+        min_pixels=65536,    # 256 x 256
+        max_pixels=589824    # 768 x 768
     )
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"
@@ -121,7 +121,7 @@ def train_baseline_lora(
         print("[DRY RUN] Initialized dataset and processor successfully. Skipping GPU training loop.")
         return output_dir
 
-    # 4. Load 4-bit Quantized Model
+    # 4. Load 4-bit Quantized Model with SDPA attention
     quant_config = None
     if torch.cuda.is_available():
         quant_config = BitsAndBytesConfig(
@@ -135,7 +135,8 @@ def train_baseline_lora(
         model_name_or_path,
         quantization_config=quant_config,
         torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
-        device_map="auto" if torch.cuda.is_available() else None
+        device_map="auto" if torch.cuda.is_available() else None,
+        attn_implementation="sdpa" if torch.cuda.is_available() else None
     )
 
     # 5. Attach Standard Language-only LoRA Config
@@ -192,17 +193,22 @@ def train_baseline_lora(
             loss.backward()
             running_loss += loss.item() * gradient_accumulation_steps
 
+            del outputs, input_ids, attention_mask, labels, pixel_values
+
             if (batch_idx + 1) % gradient_accumulation_steps == 0:
                 torch.nn.utils.clip_grad_norm_(peft_model.parameters(), max_norm=1.0)
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
                 step_count += 1
 
             pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}"})
 
         epoch_loss = running_loss / len(train_loader)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
+
 
     # 8. Save Trained Adapters
     peft_model.save_pretrained(output_dir)

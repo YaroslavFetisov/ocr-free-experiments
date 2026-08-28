@@ -128,6 +128,24 @@ class SROIEParser:
             task_name="sroie_receipt_extraction"
         )
 
+    def _cache_image_to_disk(self, img: Image.Image, sample_id: str, split: str) -> str:
+        """Caches image to local disk to prevent multi-gigabyte RAM bloat during dataset loading."""
+        cache_dir = os.path.join(self.data_dir or "data/cache_sroie", split)
+        os.makedirs(cache_dir, exist_ok=True)
+        img_path = os.path.join(cache_dir, f"{sample_id}.jpg")
+        if not os.path.exists(img_path):
+            # Scale high-res scans down to max 1024px to conserve disk and PCIe transfer time
+            if max(img.size) > 1024:
+                scale = 1024.0 / max(img.size)
+                img_to_save = img.resize(
+                    (int(round(img.size[0] * scale)), int(round(img.size[1] * scale))),
+                    Image.Resampling.LANCZOS
+                )
+            else:
+                img_to_save = img
+            img_to_save.convert("RGB").save(img_path, format="JPEG", quality=95)
+        return img_path
+
     def parse_from_huggingface(self, split: str = "train", limit: Optional[int] = None) -> List[DocumentSample]:
         """
         Loads and parses real SROIE dataset using Hugging Face datasets library.
@@ -209,13 +227,14 @@ class SROIEParser:
                         bboxes[k] = norm_bbox.to_list()
 
                 sample_id = f"sroie_{split}_{idx:04d}"
+                cached_img_path = self._cache_image_to_disk(img, sample_id, split)
                 doc_sample = DocumentSample(
                     id=sample_id,
+                    image_path=cached_img_path,
                     target_json=target,
                     grounding_bboxes=bboxes,
                     task_name="sroie_receipt_extraction"
                 )
-                doc_sample._pil_image = img
                 samples.append(doc_sample)
 
         elif chosen_candidate == "arvindrajan92/sroie_document_understanding":
@@ -275,13 +294,14 @@ class SROIEParser:
                         bboxes[k] = [0, 0, 0, 0]
                         
                 sample_id = f"sroie_{split}_{idx:04d}"
+                cached_img_path = self._cache_image_to_disk(img, sample_id, split)
                 doc_sample = DocumentSample(
                     id=sample_id,
+                    image_path=cached_img_path,
                     target_json=target,
                     grounding_bboxes=bboxes,
                     task_name="sroie_receipt_extraction"
                 )
-                doc_sample._pil_image = img
                 samples.append(doc_sample)
         else:
             for idx, row in enumerate(hf_data):
@@ -300,15 +320,17 @@ class SROIEParser:
                 else:
                     kv = {k: "" for k in self.TARGET_FIELDS}
 
+                cached_img_path = self._cache_image_to_disk(image, str(sample_id), split)
                 doc_sample = self.parse_sample_from_dict(
                     sample_id=str(sample_id),
-                    image=image,
-                    key_value_dict=kv
+                    image=None,
+                    key_value_dict=kv,
+                    image_path=cached_img_path
                 )
-                doc_sample._pil_image = image
                 samples.append(doc_sample)
 
         return samples
+
 
 
 
