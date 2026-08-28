@@ -47,11 +47,12 @@ class MultimodalDocumentDataset(Dataset):
         return len(self.samples)
 
     def _load_image(self, sample: DocumentSample, idx: int) -> Image.Image:
-        """Loads image from path or creates fallback placeholder."""
-        if sample.image_path and os.path.exists(sample.image_path):
+        """Loads genuine image from _pil_image, image_path, or creates fallback placeholder."""
+        if hasattr(sample, "_pil_image") and sample._pil_image is not None:
+            return sample._pil_image.convert("RGB")
+        elif sample.image_path and os.path.exists(sample.image_path):
             img = Image.open(sample.image_path).convert("RGB")
         else:
-            # Create a simple fallback image if path is not local
             from ..augmentations.visualize_degradations import create_synthetic_document_sample
             img = create_synthetic_document_sample()
         return img
@@ -88,7 +89,7 @@ class MultimodalDocumentDataset(Dataset):
 class DocumentDataCollator:
     """
     Data collator for batching and formatting multimodal inputs for Qwen2-VL.
-    Properly masks prompt tokens in labels with -100 for autoregressive training.
+    Properly masks prompt and vision tokens in labels with -100 for autoregressive training.
     """
 
     def __init__(self, processor: Any, max_length: int = 2048):
@@ -96,7 +97,7 @@ class DocumentDataCollator:
             raise RuntimeError("PyTorch is required to use DocumentDataCollator.")
         self.processor = processor
         self.max_length = max_length
-        # Ensure right padding for training so label prompt masking [:prompt_len] starts from index 0
+        # Ensure right padding for training so label prompt masking starts from index 0
         if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
             self.processor.tokenizer.padding_side = "right"
 
@@ -146,18 +147,31 @@ class DocumentDataCollator:
             max_length=self.max_length
         )
 
-        # Build labels with prompt masking (-100)
+        # Build labels with exact prompt + vision tokens masking (-100)
         labels = inputs["input_ids"].clone()
         
-        # Assistant start token for Qwen2 (<|im_start|>assistant\n)
-        for i, conv in enumerate(conversations):
-            prompt_only_conv = [conv[0]]
-            prompt_str = self.processor.apply_chat_template(prompt_only_conv, tokenize=False, add_generation_prompt=True)
-            prompt_tokenized = self.processor.tokenizer(prompt_str, return_tensors="pt")
-            prompt_len = prompt_tokenized.input_ids.shape[1]
-
-            # Mask out the prompt tokens in labels
-            labels[i, :prompt_len] = -100
+        # Assistant start tokens for Qwen2: [151644, 77091, 198] (<|im_start|>assistant\n)
+        # We find the start of the assistant response for each sample and mask everything before it
+        assistant_header = [151644, 77091, 198]
+        
+        for i in range(len(conversations)):
+            seq = inputs["input_ids"][i].tolist()
+            # Find the position of assistant_header in seq
+            target_start_idx = None
+            for j in range(len(seq) - len(assistant_header) + 1):
+                if seq[j:j + len(assistant_header)] == assistant_header:
+                    target_start_idx = j + len(assistant_header)
+                    break
+            
+            if target_start_idx is not None:
+                labels[i, :target_start_idx] = -100
+            else:
+                # Fallback: mask prompt_len if header not matched exactly
+                prompt_only_conv = [conversations[i][0]]
+                prompt_str = self.processor.apply_chat_template(prompt_only_conv, tokenize=False, add_generation_prompt=True)
+                prompt_tokenized = self.processor.tokenizer(prompt_str, return_tensors="pt")
+                prompt_len = prompt_tokenized.input_ids.shape[1]
+                labels[i, :prompt_len] = -100
 
         # Replace tokenizer padding token in labels with -100
         if self.processor.tokenizer.pad_token_id is not None:
@@ -167,5 +181,6 @@ class DocumentDataCollator:
         inputs["sample_ids"] = sample_ids
         inputs["target_jsons"] = target_jsons
         inputs["grounding_bboxes"] = grounding_bboxes
+
 
         return inputs

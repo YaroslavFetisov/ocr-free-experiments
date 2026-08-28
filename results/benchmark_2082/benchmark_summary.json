@@ -1,0 +1,16 @@
+{
+  "benchmark_name": "SROIE-Robustness-Benchmark-2082",
+  "num_base_samples": 347,
+  "total_generated_images": 2082,
+  "degradation_levels": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5"
+  ],
+  "samples_per_level": 347,
+  "seed": 42,
+  "metadata_file": "results/benchmark_2082\\metadata.json"
+}

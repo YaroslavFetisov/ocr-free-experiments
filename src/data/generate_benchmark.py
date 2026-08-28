@@ -19,7 +19,7 @@ from ..augmentations.visualize_degradations import create_synthetic_document_sam
 
 def generate_robustness_benchmark(
     sroie_test_dir: Optional[str] = None,
-    output_dir: str = "results/benchmark_2166",
+    output_dir: str = "results/benchmark_2082",
     seed: int = 42,
     num_samples_limit: Optional[int] = 361
 ) -> str:
@@ -142,11 +142,11 @@ def generate_robustness_benchmark(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate SROIE-Robustness Benchmark (2166 samples)")
+    parser = argparse.ArgumentParser(description="Generate SROIE-Robustness Benchmark (2082 samples)")
     parser.add_argument("--sroie_test_dir", type=str, default=None, help="Path to local SROIE test directory")
-    parser.add_argument("--output_dir", type=str, default="results/benchmark_2166", help="Output directory")
+    parser.add_argument("--output_dir", type=str, default="results/benchmark_2082", help="Output directory")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
-    parser.add_argument("--num_samples", type=int, default=361, help="Number of test samples (default: 361)")
+    parser.add_argument("--num_samples", type=int, default=347, help="Number of test samples (default: 347)")
 
     args = parser.parse_args()
     generate_robustness_benchmark(

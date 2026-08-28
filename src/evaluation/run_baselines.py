@@ -22,7 +22,7 @@ from .baselines import (
 
 
 def run_baseline_benchmark(
-    benchmark_metadata_path: str = "results/benchmark_2166/metadata.json",
+    benchmark_metadata_path: str = "results/benchmark_2082/metadata.json",
     output_dir: str = "results",
     models_to_evaluate: Optional[List[str]] = None,
     limit_per_level: Optional[int] = None,
@@ -88,7 +88,7 @@ def run_baseline_benchmark(
             # Fallback path resolution
             if not os.path.exists(img_path):
                 img_name = os.path.basename(img_path)
-                alt_path = os.path.join("results/benchmark_2166/images", img_name)
+                alt_path = os.path.join("results/benchmark_2082/images", img_name)
                 if os.path.exists(alt_path):
                     img_path = alt_path
 
@@ -175,7 +175,8 @@ def run_baseline_benchmark(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Baseline Benchmarking on SROIE-Robustness-Benchmark")
-    parser.add_argument("--metadata", type=str, default="results/benchmark_2166/metadata.json", help="Path to benchmark metadata")
+    parser.add_argument("--metadata", type=str, default="results/benchmark_2082/metadata.json", help="Path to benchmark metadata")
+
     parser.add_argument("--output_dir", type=str, default="results", help="Output directory")
     parser.add_argument("--limit_per_level", type=int, default=None, help="Optional sample limit per level for fast validation")
     parser.add_argument("--simulate", action="store_true", help="Run in simulation mode for immediate verification of degradation curves")

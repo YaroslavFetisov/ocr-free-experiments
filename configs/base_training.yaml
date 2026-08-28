@@ -6,7 +6,7 @@ experiment:
   seed: 42
   output_dir: "results/checkpoints"
   logging_dir: "results/logs"
-  benchmark_dir: "results/benchmark_2166"
+  benchmark_dir: "results/benchmark_2082"
 
 model:
   model_name_or_path: "Qwen/Qwen2-VL-2B-Instruct"

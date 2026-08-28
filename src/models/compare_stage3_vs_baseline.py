@@ -37,7 +37,7 @@ except ImportError:
 
 
 def compare_stage3_cross_modal(
-    benchmark_metadata_path: str = "results/benchmark_2166/metadata.json",
+    benchmark_metadata_path: str = "results/benchmark_2082/metadata.json",
     output_dir: str = "results",
     limit_per_level: Optional[int] = None,
     simulation_mode: bool = True
@@ -55,7 +55,7 @@ def compare_stage3_cross_modal(
             for i in range(10):
                 metadata.append({
                     "id": f"sample_{lvl}_{i}",
-                    "image_path": f"results/benchmark_2166/images/sample_{lvl}_{i}.jpg",
+                    "image_path": f"results/benchmark_2082/images/sample_{lvl}_{i}.jpg",
                     "degradation_level": lvl,
                     "target_json": {
                         "company": f"COMPANY {i}",
@@ -212,7 +212,7 @@ def compare_stage3_cross_modal(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Stage 3 Comparative Benchmark")
-    parser.add_argument("--metadata", type=str, default="results/benchmark_2166/metadata.json")
+    parser.add_argument("--metadata", type=str, default="results/benchmark_2082/metadata.json")
     parser.add_argument("--output_dir", type=str, default="results")
     parser.add_argument("--limit_per_level", type=int, default=None)
     parser.add_argument("--simulate", action="store_true", default=True)

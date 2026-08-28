@@ -54,6 +54,35 @@ class TestRealDatasetsIntegration(unittest.TestCase):
         self.assertTrue(hasattr(sample, "_pil_image"))
         self.assertGreater(sample._pil_image.size[0], 0)
 
+    def test_multimodal_dataset_loads_genuine_pil_image(self):
+        """Verify MultimodalDocumentDataset loads genuine scan from _pil_image rather than falling back."""
+        from src.data.dataset import MultimodalDocumentDataset
+        samples = self.sroie_parser.parse_from_huggingface(split="train", limit=3)
+        dataset = MultimodalDocumentDataset(samples)
+        
+        item = dataset[0]
+        self.assertIn("image", item)
+        self.assertIsInstance(item["image"], Image.Image)
+        self.assertEqual(item["image"].size, samples[0]._pil_image.size)
+        self.assertNotEqual(item["image"].size, (600, 800))  # Not synthetic fallback
+
+    def test_benchmark_2082_suite_integrity(self):
+        """Verify results/benchmark_2082 metadata and images exist across all 6 levels."""
+        import json
+        meta_path = "results/benchmark_2082/metadata.json"
+        self.assertTrue(os.path.exists(meta_path), f"Benchmark metadata not found at {meta_path}")
+        
+        with open(meta_path, "r", encoding="utf-8") as f:
+            metadata = json.load(f)
+            
+        self.assertEqual(len(metadata), 2082)
+        
+        levels_count = {}
+        for item in metadata:
+            lvl = item["degradation_level"]
+            levels_count[lvl] = levels_count.get(lvl, 0) + 1
+            
+        self.assertEqual(len(levels_count), 6)
     def test_funsd_real_splits(self):
         """Verify official FUNSD dataset loads real multi-column forms and Q&A entity blocks."""
         train_samples = self.funsd_parser.parse_from_huggingface(split="train", limit=3)
@@ -70,3 +99,5 @@ class TestRealDatasetsIntegration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
