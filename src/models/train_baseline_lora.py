@@ -213,12 +213,17 @@ def train_baseline_lora(
                 optimizer.zero_grad()
                 step_count += 1
 
-            pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}"})
+            if (batch_idx + 1) % 25 == 0 and torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+            vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
+            pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}", "vram": vram_gb})
 
         epoch_loss = running_loss / len(train_loader)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+
 
 
 
