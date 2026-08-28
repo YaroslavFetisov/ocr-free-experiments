@@ -1,7 +1,7 @@
 """
-Benchmark Generator for SROIE-Robustness-Benchmark (2166 test samples).
+Benchmark Generator for SROIE-Robustness-Benchmark (2082 test samples).
 Creates a deterministic, frozen evaluation set across all 6 degradation levels (L0..L5):
-361 (L0 Clean) + 361 * 5 (L1..L5 Degraded) = 2166 Total Images.
+347 (L0 Clean) + 347 * 5 (L1..L5 Degraded) = 2082 Total Images.
 """
 
 import os
@@ -21,10 +21,10 @@ def generate_robustness_benchmark(
     sroie_test_dir: Optional[str] = None,
     output_dir: str = "results/benchmark_2082",
     seed: int = 42,
-    num_samples_limit: Optional[int] = 361
+    num_samples_limit: Optional[int] = 347
 ) -> str:
     """
-    Generates deterministic benchmark of 2166 document images for robustness benchmarking.
+    Generates deterministic benchmark of 2082 document images for robustness benchmarking.
     """
     os.makedirs(output_dir, exist_ok=True)
     images_dir = os.path.join(output_dir, "images")
