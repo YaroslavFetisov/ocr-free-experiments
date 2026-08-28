@@ -1,0 +1,405 @@
+{
+  "benchmark_name": "SROIE-Robustness-Benchmark-2166",
+  "total_samples_evaluated": 2166,
+  "models": {
+    "cascade_paddleocr": {
+      "model_name": "Cascade-PaddleOCR-LayoutLM",
+      "report": {
+        "total_evaluated_samples": 2166,
+        "overall_summary": {
+          "macro_entity_f1": 0.4583333333333333,
+          "macro_anls": 0.4981882347198347,
+          "macro_ted_score": 0.7037037037037037,
+          "mean_perturbed_rdi_f1": 35.0
+        },
+        "metrics_by_degradation_level": {
+          "L0": {
+            "count": 361,
+            "entity_f1": 1.0,
+            "entity_precision": 1.0,
+            "entity_recall": 1.0,
+            "entity_f1_exact": 1.0,
+            "anls": 1.0,
+            "ted_score": 1.0
+          },
+          "L1": {
+            "count": 361,
+            "entity_f1": 0.75,
+            "entity_precision": 0.75,
+            "entity_recall": 0.75,
+            "entity_f1_exact": 0.75,
+            "anls": 0.9891294083190085,
+            "ted_score": 0.8888888888888888
+          },
+          "L2": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L3": {
+            "count": 361,
+            "entity_f1": 0.25,
+            "entity_precision": 0.25,
+            "entity_recall": 0.25,
+            "entity_f1_exact": 0.25,
+            "anls": 0.25,
+            "ted_score": 0.6666666666666667
+          },
+          "L4": {
+            "count": 361,
+            "entity_f1": 0.25,
+            "entity_precision": 0.25,
+            "entity_recall": 0.25,
+            "entity_f1_exact": 0.25,
+            "anls": 0.25,
+            "ted_score": 0.6666666666666667
+          },
+          "L5": {
+            "count": 361,
+            "entity_f1": 0.0,
+            "entity_precision": 0.0,
+            "entity_recall": 0.0,
+            "entity_f1_exact": 0.0,
+            "anls": 0.0,
+            "ted_score": 0.2222222222222222
+          }
+        },
+        "rdi_analysis": {
+          "f1_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 75.0,
+              "L2": 50.0,
+              "L3": 25.0,
+              "L4": 25.0,
+              "L5": 0.0
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 25.0,
+              "L2": 50.0,
+              "L3": 75.0,
+              "L4": 75.0,
+              "L5": 100.0
+            },
+            "mean_perturbed_rdi": 35.0
+          },
+          "anls_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 98.91294083190085,
+              "L2": 50.0,
+              "L3": 25.0,
+              "L4": 25.0,
+              "L5": 0.0
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 1.087059168099147,
+              "L2": 50.0,
+              "L3": 75.0,
+              "L4": 75.0,
+              "L5": 100.0
+            },
+            "mean_perturbed_rdi": 39.78258816638017
+          },
+          "ted_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 88.88888888888889,
+              "L2": 77.77777777777779,
+              "L3": 66.66666666666667,
+              "L4": 66.66666666666667,
+              "L5": 22.22222222222222
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 11.111111111111116,
+              "L2": 22.22222222222222,
+              "L3": 33.33333333333333,
+              "L4": 33.33333333333333,
+              "L5": 77.77777777777779
+            },
+            "mean_perturbed_rdi": 64.44444444444444
+          }
+        }
+      }
+    },
+    "donut_base_sroie": {
+      "model_name": "Donut-base-sroie",
+      "report": {
+        "total_evaluated_samples": 2166,
+        "overall_summary": {
+          "macro_entity_f1": 0.5729455216989843,
+          "macro_anls": 0.5816449017280042,
+          "macro_ted_score": 0.810198009643993,
+          "mean_perturbed_rdi_f1": 53.323485967503686
+        },
+        "metrics_by_degradation_level": {
+          "L0": {
+            "count": 361,
+            "entity_f1": 0.9376731301939059,
+            "entity_precision": 0.9376731301939059,
+            "entity_recall": 0.9376731301939059,
+            "entity_f1_exact": 0.9376731301939059,
+            "anls": 0.9898694103680253,
+            "ted_score": 0.9722991689750693
+          },
+          "L1": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L2": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L3": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L4": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L5": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          }
+        },
+        "rdi_analysis": {
+          "f1_rdi": {
+            "base_level": "L0",
+            "base_value": 0.9376731301939059,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 53.32348596750369,
+              "L2": 53.32348596750369,
+              "L3": 53.32348596750369,
+              "L4": 53.32348596750369,
+              "L5": 53.32348596750369
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 46.67651403249631,
+              "L2": 46.67651403249631,
+              "L3": 46.67651403249631,
+              "L4": 46.67651403249631,
+              "L5": 46.67651403249631
+            },
+            "mean_perturbed_rdi": 53.323485967503686
+          },
+          "anls_rdi": {
+            "base_level": "L0",
+            "base_value": 0.9898694103680253,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 50.511713440473336,
+              "L2": 50.511713440473336,
+              "L3": 50.511713440473336,
+              "L4": 50.511713440473336,
+              "L5": 50.511713440473336
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 49.48828655952667,
+              "L2": 49.48828655952667,
+              "L3": 49.48828655952667,
+              "L4": 49.48828655952667,
+              "L5": 49.48828655952667
+            },
+            "mean_perturbed_rdi": 50.511713440473336
+          },
+          "ted_rdi": {
+            "base_level": "L0",
+            "base_value": 0.9722991689750693,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 79.99366888255777,
+              "L2": 79.99366888255777,
+              "L3": 79.99366888255777,
+              "L4": 79.99366888255777,
+              "L5": 79.99366888255777
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 20.00633111744223,
+              "L2": 20.00633111744223,
+              "L3": 20.00633111744223,
+              "L4": 20.00633111744223,
+              "L5": 20.00633111744223
+            },
+            "mean_perturbed_rdi": 79.99366888255777
+          }
+        }
+      }
+    },
+    "qwen2_vl_standard_lora": {
+      "model_name": "Qwen2-VL-2B-StandardLoRA",
+      "report": {
+        "total_evaluated_samples": 2166,
+        "overall_summary": {
+          "macro_entity_f1": 0.75,
+          "macro_anls": 0.75,
+          "macro_ted_score": 0.8888888888888888,
+          "mean_perturbed_rdi_f1": 70.0
+        },
+        "metrics_by_degradation_level": {
+          "L0": {
+            "count": 361,
+            "entity_f1": 1.0,
+            "entity_precision": 1.0,
+            "entity_recall": 1.0,
+            "entity_f1_exact": 1.0,
+            "anls": 1.0,
+            "ted_score": 1.0
+          },
+          "L1": {
+            "count": 361,
+            "entity_f1": 1.0,
+            "entity_precision": 1.0,
+            "entity_recall": 1.0,
+            "entity_f1_exact": 1.0,
+            "anls": 1.0,
+            "ted_score": 1.0
+          },
+          "L2": {
+            "count": 361,
+            "entity_f1": 0.75,
+            "entity_precision": 0.75,
+            "entity_recall": 0.75,
+            "entity_f1_exact": 0.75,
+            "anls": 0.75,
+            "ted_score": 0.8888888888888888
+          },
+          "L3": {
+            "count": 361,
+            "entity_f1": 0.75,
+            "entity_precision": 0.75,
+            "entity_recall": 0.75,
+            "entity_f1_exact": 0.75,
+            "anls": 0.75,
+            "ted_score": 0.8888888888888888
+          },
+          "L4": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          },
+          "L5": {
+            "count": 361,
+            "entity_f1": 0.5,
+            "entity_precision": 0.5,
+            "entity_recall": 0.5,
+            "entity_f1_exact": 0.5,
+            "anls": 0.5,
+            "ted_score": 0.7777777777777778
+          }
+        },
+        "rdi_analysis": {
+          "f1_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 100.0,
+              "L2": 75.0,
+              "L3": 75.0,
+              "L4": 50.0,
+              "L5": 50.0
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 0.0,
+              "L2": 25.0,
+              "L3": 25.0,
+              "L4": 50.0,
+              "L5": 50.0
+            },
+            "mean_perturbed_rdi": 70.0
+          },
+          "anls_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 100.0,
+              "L2": 75.0,
+              "L3": 75.0,
+              "L4": 50.0,
+              "L5": 50.0
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 0.0,
+              "L2": 25.0,
+              "L3": 25.0,
+              "L4": 50.0,
+              "L5": 50.0
+            },
+            "mean_perturbed_rdi": 70.0
+          },
+          "ted_rdi": {
+            "base_level": "L0",
+            "base_value": 1.0,
+            "rdi_by_level": {
+              "L0": 100.0,
+              "L1": 100.0,
+              "L2": 88.88888888888889,
+              "L3": 88.88888888888889,
+              "L4": 77.77777777777779,
+              "L5": 77.77777777777779
+            },
+            "relative_drop_by_level": {
+              "L0": 0.0,
+              "L1": 0.0,
+              "L2": 11.111111111111116,
+              "L3": 11.111111111111116,
+              "L4": 22.22222222222222,
+              "L5": 22.22222222222222
+            },
+            "mean_perturbed_rdi": 86.66666666666667
+          }
+        }
+      }
+    }
+  }
+}
