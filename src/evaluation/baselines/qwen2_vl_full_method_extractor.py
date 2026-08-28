@@ -76,9 +76,15 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
                 device_map="auto" if torch.cuda.is_available() else None,
                 **quant_kwargs
             )
-            if self.adapter_path and os.path.exists(self.adapter_path):
+            if self.adapter_path:
+                if not os.path.exists(self.adapter_path):
+                    raise FileNotFoundError(
+                        f"Ablation B (GeoLoss) adapter weights not found at '{self.adapter_path}'. "
+                        f"Please run Ablation B training (python src/models/train_full_method.py --output_dir results/checkpoints/qwen2_vl_ablation_b_geoloss) first!"
+                    )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         if self.model is None:
@@ -163,9 +169,15 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
                 attn_implementation="sdpa" if torch.cuda.is_available() else None,
                 **quant_kwargs
             )
-            if self.adapter_path and os.path.exists(self.adapter_path):
+            if self.adapter_path:
+                if not os.path.exists(self.adapter_path):
+                    raise FileNotFoundError(
+                        f"Proposed Full Method adapter weights not found at '{self.adapter_path}'. "
+                        f"Please run full method training (Stage 5 / Notebook 02) first!"
+                    )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         if self.model is None:

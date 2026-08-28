@@ -80,9 +80,15 @@ class Qwen2VLTargetedLoRAExtractor(BaseDocumentExtractor):
                 **quant_kwargs
             )
 
-            if self.adapter_path and os.path.exists(self.adapter_path):
+            if self.adapter_path:
+                if not os.path.exists(self.adapter_path):
+                    raise FileNotFoundError(
+                        f"Targeted LoRA adapter weights not found at '{self.adapter_path}'. "
+                        f"Please run cross-modal training (Stage 3 / python src/models/train_targeted_lora.py) first!"
+                    )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+
 
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:

@@ -31,7 +31,7 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
     def __init__(
         self,
         model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
-        adapter_path: Optional[str] = None,
+        adapter_path: Optional[str] = "results/checkpoints/qwen2_vl_standard_lora",
         load_in_4bit: bool = True,
         device: Optional[str] = None
     ):
@@ -80,9 +80,15 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
                 **quant_kwargs
             )
 
-            if self.adapter_path and os.path.exists(self.adapter_path):
+            if self.adapter_path:
+                if not os.path.exists(self.adapter_path):
+                    raise FileNotFoundError(
+                        f"Adapter weights not found at '{self.adapter_path}'. "
+                        f"Please run baseline training (Stage 2 / Notebook 01) first!"
+                    )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+
 
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
