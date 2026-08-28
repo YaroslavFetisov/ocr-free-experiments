@@ -7,7 +7,6 @@ and computes full robustness metric tables (F1, TED, ANLS, RDI).
 import os
 import json
 from typing import Dict, Any, List, Optional, Union
-from tqdm import tqdm
 from .metrics import (
     compute_document_sample_metrics,
     calculate_rdi,
