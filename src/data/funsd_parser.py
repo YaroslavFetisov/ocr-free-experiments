@@ -259,3 +259,33 @@ class FUNSDParser:
             samples.append(sample)
 
         return samples
+
+    def create_mock_dataset(self, num_samples: int = 149) -> List[DocumentSample]:
+        """
+        Creates synthetic mock samples for FUNSD QA forms (unit tests and offline exploration).
+        """
+        mock_samples: List[DocumentSample] = []
+        for i in range(num_samples):
+            dummy_img = Image.new("RGB", (600, 800), color=(250, 250, 248))
+            qa_dict = {
+                f"Applicant Name {i + 1}": f"Oleksandr Kovalenko {i + 1}",
+                f"Application Date": f"{(i % 28) + 1:02d}/08/2026",
+                f"Department / Branch": f"Computer Science & AI Lab #{i % 5 + 1}",
+                f"Authorization Status": "APPROVED - STAGE 3"
+            }
+            bboxes = {
+                f"Applicant Name {i + 1}": [120, 100, 150, 600],
+                f"Application Date": [180, 100, 210, 450],
+                f"Department / Branch": [240, 100, 270, 750],
+                f"Authorization Status": [320, 100, 350, 650]
+            }
+            sample = DocumentSample(
+                id=f"funsd_mock_{i:04d}",
+                image=dummy_img,
+                target_json=qa_dict,
+                grounding_bboxes=bboxes,
+                task_name="funsd_form_qa_extraction"
+            )
+            mock_samples.append(sample)
+        return mock_samples
+

@@ -4,7 +4,7 @@ Generates high-resolution comparative figures (300 DPI) for Master's Thesis.
 """
 
 import os
-from typing import Optional, Union, List
+from typing import Optional, Union, List, Tuple, Dict
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -58,6 +58,28 @@ def create_synthetic_document_sample(seed: int = 42) -> Image.Image:
     draw.text((150, 710), "THANK YOU FOR YOUR RESEARCH!", fill=(80, 80, 80))
 
     return img
+
+
+def create_grounded_synthetic_sample(seed: int = 42) -> Tuple[Image.Image, Dict[str, str], Dict[str, List[int]]]:
+    """
+    Creates a synthetic receipt image alongside exact matching ground truth target JSON
+    and bounding boxes in standardized Qwen2-VL format [ymin, xmin, ymax, xmax] in [0, 1000).
+    """
+    img = create_synthetic_document_sample(seed=seed)
+    target_json = {
+        "company": "TECH MEGASTORE SDN BHD",
+        "address": "42 ACADEMIC BOULEVARD, KYIV",
+        "date": "27/08/2026",
+        "total": "297.33"
+    }
+    # Normalized [ymin, xmin, ymax, xmax] in [0, 1000)
+    grounding_bboxes = {
+        "company": [106, 125, 135, 500],
+        "address": [144, 125, 170, 567],
+        "date": [181, 125, 206, 400],
+        "total": [606, 740, 635, 870]
+    }
+    return img, target_json, grounding_bboxes
 
 
 def generate_degradation_grid(
