@@ -130,21 +130,29 @@ class SROIEParser:
 
     def parse_from_huggingface(self, split: str = "train", limit: Optional[int] = None) -> List[DocumentSample]:
         """
-        Loads and parses SROIE dataset using Hugging Face datasets library.
-        Attempts popular HF repository mirrors or loads from local cache.
+        Loads and parses real SROIE dataset using Hugging Face datasets library.
+        Supports modern parquet mirrors ('arvindrajan92/sroie_document_understanding')
+        with real scan images and bounding box annotations.
         """
         from datasets import load_dataset
 
         dataset_candidates = [
+            "arvindrajan92/sroie_document_understanding",
             "pierreguillou/sroie_task3",
             "darentang/sroie",
             "katanaml/sroie-task3"
         ]
 
         hf_data = None
+        chosen_candidate = None
         for candidate in dataset_candidates:
             try:
-                hf_data = load_dataset(candidate, split=split, trust_remote_code=True)
+                # Try loading without trust_remote_code for modern parquet datasets
+                if candidate == "arvindrajan92/sroie_document_understanding":
+                    hf_data = load_dataset(candidate, split="train")
+                else:
+                    hf_data = load_dataset(candidate, split=split)
+                chosen_candidate = candidate
                 break
             except Exception:
                 continue
@@ -156,31 +164,101 @@ class SROIEParser:
             )
 
         samples: List[DocumentSample] = []
-        for idx, row in enumerate(hf_data):
-            if limit and idx >= limit:
-                break
 
-            sample_id = row.get("id", f"sroie_{split}_{idx}")
-            image = row["image"]
+        if chosen_candidate == "arvindrajan92/sroie_document_understanding":
+            # Dataset has 652 total samples. Partition into train (0..500) and test (500..652)
+            total_len = len(hf_data)
+            split_start = 0 if split == "train" else 500
+            split_end = 500 if split == "train" else total_len
             
-            # Extract key-value annotations
-            if "company" in row or "total" in row:
-                kv = {k: row.get(k, "") for k in self.TARGET_FIELDS}
-            elif "target" in row and isinstance(row["target"], dict):
-                kv = row["target"]
-            elif "annotations" in row:
-                kv = row["annotations"]
-            else:
-                kv = {k: "" for k in self.TARGET_FIELDS}
+            sub_data = hf_data.select(range(split_start, split_end))
+            for idx, row in enumerate(sub_data):
+                if limit and idx >= limit:
+                    break
 
-            doc_sample = self.parse_sample_from_dict(
-                sample_id=str(sample_id),
-                image=image,
-                key_value_dict=kv
-            )
-            samples.append(doc_sample)
+                img = row["image"]
+                w, h = img.size
+                ocr_items = row.get("ocr", [])
+                
+                target: Dict[str, str] = {}
+                bboxes: Dict[str, List[int]] = {}
+                
+                for item in ocr_items:
+                    label = item.get("label", "")
+                    text = item.get("text", "")
+                    raw_box = item.get("box", [])
+                    
+                    if label in self.TARGET_FIELDS and text:
+                        clean_val = sanitize_text(text)
+                        if label not in target:
+                            target[label] = clean_val
+                        else:
+                            target[label] += " " + clean_val
+                            
+                        if raw_box:
+                            if isinstance(raw_box[0], list):
+                                xs = [float(pt[0]) for pt in raw_box]
+                                ys = [float(pt[1]) for pt in raw_box]
+                            else:
+                                xs = [float(x) for x in raw_box[0::2]]
+                                ys = [float(y) for y in raw_box[1::2]]
+                            xmin, ymin, xmax, ymax = min(xs), min(ys), max(xs), max(ys)
+                            bbox = BoundingBox.from_xyxy_absolute(xmin, ymin, xmax, ymax, w, h)
+                            
+                            if label not in bboxes:
+                                bboxes[label] = bbox.to_list()
+                            else:
+                                prev = bboxes[label]
+                                bboxes[label] = [
+                                    min(prev[0], bbox.ymin),
+                                    min(prev[1], bbox.xmin),
+                                    max(prev[2], bbox.ymax),
+                                    max(prev[3], bbox.xmax)
+                                ]
+                                
+                for k in self.TARGET_FIELDS:
+                    if k not in target:
+                        target[k] = ""
+                    if k not in bboxes:
+                        bboxes[k] = [0, 0, 0, 0]
+                        
+                sample_id = f"sroie_{split}_{idx:04d}"
+                doc_sample = DocumentSample(
+                    id=sample_id,
+                    target_json=target,
+                    grounding_bboxes=bboxes,
+                    task_name="sroie_receipt_extraction"
+                )
+                doc_sample._pil_image = img  # store reference to image
+                samples.append(doc_sample)
+        else:
+            for idx, row in enumerate(hf_data):
+                if limit and idx >= limit:
+                    break
+
+                sample_id = row.get("id", f"sroie_{split}_{idx}")
+                image = row["image"]
+                
+                # Extract key-value annotations
+                if "company" in row or "total" in row:
+                    kv = {k: row.get(k, "") for k in self.TARGET_FIELDS}
+                elif "target" in row and isinstance(row["target"], dict):
+                    kv = row["target"]
+                elif "annotations" in row:
+                    kv = row["annotations"]
+                else:
+                    kv = {k: "" for k in self.TARGET_FIELDS}
+
+                doc_sample = self.parse_sample_from_dict(
+                    sample_id=str(sample_id),
+                    image=image,
+                    key_value_dict=kv
+                )
+                doc_sample._pil_image = image
+                samples.append(doc_sample)
 
         return samples
+
 
     def parse_from_local(self, split_dir: str) -> List[DocumentSample]:
         """

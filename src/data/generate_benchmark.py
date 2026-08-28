@@ -79,10 +79,19 @@ def generate_robustness_benchmark(
     with tqdm(total=total_expected, desc="Generating benchmark") as pbar:
         for idx, sample in enumerate(samples):
             # Load or create base image
-            if sample.image_path and os.path.exists(sample.image_path):
+            if hasattr(sample, "_pil_image") and sample._pil_image is not None:
+                base_img = sample._pil_image.convert("RGB")
+            elif sample.image_path and os.path.exists(sample.image_path):
                 base_img = Image.open(sample.image_path).convert("RGB")
             else:
                 base_img = create_synthetic_document_sample()
+
+            # Resize large high-resolution document scans to max 1024px
+            if max(base_img.size) > 1024:
+                scale = 1024.0 / max(base_img.size)
+                new_w = int(round(base_img.size[0] * scale))
+                new_h = int(round(base_img.size[1] * scale))
+                base_img = base_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
             for level in levels:
                 degraded_id = f"{sample.id}_{level.value}"
