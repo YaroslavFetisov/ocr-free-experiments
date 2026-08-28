@@ -70,7 +70,7 @@ class TestRealDatasetsIntegration(unittest.TestCase):
     def test_benchmark_2082_suite_integrity(self):
         """Verify results/benchmark_2082 metadata and images exist across all 6 levels."""
         import json
-        meta_path = "results/benchmark_2082/metadata.json"
+        meta_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "results", "benchmark_2082", "metadata.json"))
         self.assertTrue(os.path.exists(meta_path), f"Benchmark metadata not found at {meta_path}")
         
         with open(meta_path, "r", encoding="utf-8") as f:
@@ -84,6 +84,20 @@ class TestRealDatasetsIntegration(unittest.TestCase):
             levels_count[lvl] = levels_count.get(lvl, 0) + 1
             
         self.assertEqual(len(levels_count), 6)
+        for lvl, cnt in levels_count.items():
+            self.assertEqual(cnt, 347, f"Level {lvl} expected 347 images, found {cnt}")
+
+    def test_sroie_full_cache_integrity(self):
+        """Verify data/cache_sroie contains full official 626 train and 347 test cached scans."""
+        base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        train_dir = os.path.join(base_dir, "data", "cache_sroie", "train")
+        test_dir = os.path.join(base_dir, "data", "cache_sroie", "test")
+        
+        self.assertTrue(os.path.exists(train_dir))
+        self.assertTrue(os.path.exists(test_dir))
+        self.assertEqual(len(os.listdir(train_dir)), 626)
+        self.assertEqual(len(os.listdir(test_dir)), 347)
+
     def test_funsd_real_splits(self):
         """Verify official FUNSD dataset loads real multi-column forms and Q&A entity blocks."""
         train_samples = self.funsd_parser.parse_from_huggingface(split="train", limit=3)
