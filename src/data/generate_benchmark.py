@@ -33,7 +33,7 @@ def generate_robustness_benchmark(
     parser = SROIEParser()
     samples: List[DocumentSample] = []
 
-    # 1. Load test samples
+    # 1. Load test samples (Fail-Fast: strictly real dataset)
     if sroie_test_dir and os.path.exists(sroie_test_dir):
         print(f"Loading SROIE test samples from local directory: {sroie_test_dir}")
         samples = parser.parse_from_local(sroie_test_dir)
@@ -42,30 +42,12 @@ def generate_robustness_benchmark(
             print("Attempting to load SROIE test split from Hugging Face Hub...")
             samples = parser.parse_from_huggingface(split="test", limit=num_samples_limit)
         except Exception as e:
-            print(f"Hugging Face load skipped ({e}). Generating benchmark mock seed samples...")
-            # Generate deterministic mock test samples
-            for i in range(num_samples_limit or 361):
-                sample_id = f"X5100{i:06d}"
-                mock_target = {
-                    "company": f"ENTERPRISE TECH CORP {i}",
-                    "date": f"{(i % 28) + 1:02d}/{(i % 12) + 1:02d}/2026",
-                    "address": f"NO. {i + 10}, INDUSTRIAL PARK, KYIV",
-                    "total": f"{(i * 3.75 + 12.50):.2f}"
-                }
-                mock_bboxes = {
-                    "company": [50, 80, 100, 500],
-                    "date": [120, 80, 150, 300],
-                    "address": [160, 80, 200, 550],
-                    "total": [450, 400, 490, 550]
-                }
-                samples.append(DocumentSample(
-                    id=sample_id,
-                    target_json=mock_target,
-                    grounding_bboxes=mock_bboxes,
-                    task_name="sroie_receipt_extraction"
-                ))
+            raise RuntimeError(
+                f"Failed to load real SROIE test dataset from Hugging Face Hub: {e}. "
+                f"Ensure internet connectivity or provide a valid local path to --sroie_test_dir."
+            ) from e
 
-    # Slice to exact required limit (default 361 for full SROIE test set)
+    # Slice to exact required limit (default 347 for full SROIE test set)
     if num_samples_limit is not None and len(samples) > num_samples_limit:
         samples = samples[:num_samples_limit]
 
@@ -78,13 +60,15 @@ def generate_robustness_benchmark(
 
     with tqdm(total=total_expected, desc="Generating benchmark") as pbar:
         for idx, sample in enumerate(samples):
-            # Load or create base image
+            # Load genuine base image
             if hasattr(sample, "_pil_image") and sample._pil_image is not None:
                 base_img = sample._pil_image.convert("RGB")
             elif sample.image_path and os.path.exists(sample.image_path):
                 base_img = Image.open(sample.image_path).convert("RGB")
             else:
-                base_img = create_synthetic_document_sample()
+                raise ValueError(
+                    f"Sample '{sample.id}' does not contain a valid _pil_image or accessible image_path."
+                )
 
             # Resize large high-resolution document scans to max 1024px
             if max(base_img.size) > 1024:

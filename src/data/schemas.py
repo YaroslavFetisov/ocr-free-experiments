@@ -44,12 +44,20 @@ class DocumentSample(BaseModel):
     """
     Unified multimodal document sample representation across SROIE, FUNSD, and WildReceipt.
     """
+    model_config = {"arbitrary_types_allowed": True}
+
     id: str
     image_path: Optional[str] = None
+    image: Optional[Any] = None
     target_json: Dict[str, Any]
     grounding_bboxes: Dict[str, List[int]] = Field(default_factory=dict)
     task_name: str = "document_information_extraction"
     raw_text: Optional[str] = None
+
+    def __init__(self, **data: Any):
+        super().__init__(**data)
+        if self.image is not None:
+            self._pil_image = self.image
 
     def get_prompt_text(self) -> str:
         """Constructs instruction prompt with expected JSON format."""

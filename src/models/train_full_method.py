@@ -200,12 +200,18 @@ def train_full_method_with_geometry_loss(
     print(f"=== Starting Qwen2-VL Full Method Training with Geometry Loss ===")
     print(f"Device: {device}, Epochs: {epochs}, Lambda Max: {lambda_max}, Warmup Epochs: {e_warmup}")
 
-    # 1. Load dataset
+    # 1. Load dataset (Fail-Fast: strictly real dataset)
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
-    try:
-        train_samples = sroie_parser.parse_from_huggingface(split="train")
-    except Exception:
-        train_samples = sroie_parser.create_mock_dataset(num_samples=626)
+    if sroie_data_dir and os.path.exists(sroie_data_dir):
+        train_samples = sroie_parser.parse_from_local(sroie_data_dir)
+    else:
+        try:
+            train_samples = sroie_parser.parse_from_huggingface(split="train")
+        except Exception as e:
+            raise RuntimeError(
+                f"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. "
+                f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
+            ) from e
 
     # 2. Setup AutoProcessor
     processor = AutoProcessor.from_pretrained(

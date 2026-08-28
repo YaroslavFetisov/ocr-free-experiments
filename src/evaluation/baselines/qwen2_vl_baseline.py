@@ -90,14 +90,8 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
         if self.model is None:
             try:
                 self.load_model()
-            except Exception:
-                # Fast mock prediction for lightweight testing
-                return {
-                    "company": "TECH MEGASTORE SDN BHD",
-                    "date": "27/08/2026",
-                    "address": "42 ACADEMIC BOULEVARD, KYIV",
-                    "total": "297.33"
-                }
+            except Exception as e:
+                raise RuntimeError(f"Failed to load Qwen2-VL baseline model: {e}") from e
 
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Analyze the provided document image and "

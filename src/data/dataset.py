@@ -47,15 +47,15 @@ class MultimodalDocumentDataset(Dataset):
         return len(self.samples)
 
     def _load_image(self, sample: DocumentSample, idx: int) -> Image.Image:
-        """Loads genuine image from _pil_image, image_path, or creates fallback placeholder."""
+        """Loads genuine image from _pil_image or image_path. Raises ValueError if unavailable."""
         if hasattr(sample, "_pil_image") and sample._pil_image is not None:
             return sample._pil_image.convert("RGB")
         elif sample.image_path and os.path.exists(sample.image_path):
-            img = Image.open(sample.image_path).convert("RGB")
+            return Image.open(sample.image_path).convert("RGB")
         else:
-            from ..augmentations.visualize_degradations import create_synthetic_document_sample
-            img = create_synthetic_document_sample()
-        return img
+            raise ValueError(
+                f"Document sample '{sample.id}' does not have a valid _pil_image or accessible image_path."
+            )
 
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         sample = self.samples[idx]

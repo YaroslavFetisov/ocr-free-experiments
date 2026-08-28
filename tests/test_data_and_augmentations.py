@@ -155,6 +155,7 @@ class TestDatasetAndParsers(unittest.TestCase):
     def test_multimodal_dataset_indexing(self):
         sample = DocumentSample(
             id="s1",
+            image=Image.new("RGB", (100, 100)),
             target_json={"company": "TEST"},
             grounding_bboxes={"company": [0, 0, 10, 10]}
         )

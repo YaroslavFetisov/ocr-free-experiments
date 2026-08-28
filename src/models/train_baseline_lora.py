@@ -83,14 +83,20 @@ def train_baseline_lora(
     print(f"=== Starting Qwen2-VL Standard LoRA Baseline Training ===")
     print(f"Device: {device}, Epochs: {epochs}, Effective Batch Size: {batch_size * gradient_accumulation_steps}")
 
-    # 1. Load SROIE clean training dataset
+    # 1. Load SROIE clean training dataset (Fail-Fast: strictly real dataset)
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
-    try:
-        train_samples = sroie_parser.parse_from_huggingface(split="train")
-        print(f"Loaded {len(train_samples)} training samples from Hugging Face SROIE.")
-    except Exception as e:
-        print(f"HF Hub load failed ({e}), loading local samples or mock split.")
-        train_samples = sroie_parser.create_mock_dataset(num_samples=626)
+    if sroie_data_dir and os.path.exists(sroie_data_dir):
+        train_samples = sroie_parser.parse_from_local(sroie_data_dir)
+        print(f"Loaded {len(train_samples)} training samples from local directory: {sroie_data_dir}")
+    else:
+        try:
+            train_samples = sroie_parser.parse_from_huggingface(split="train")
+            print(f"Loaded {len(train_samples)} training samples from Hugging Face SROIE.")
+        except Exception as e:
+            raise RuntimeError(
+                f"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. "
+                f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
+            ) from e
 
     # 2. Setup AutoProcessor
     processor = AutoProcessor.from_pretrained(
