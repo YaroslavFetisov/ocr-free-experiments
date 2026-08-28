@@ -257,3 +257,33 @@ class SROIEParser:
             samples.append(doc_sample)
 
         return samples
+
+    def create_mock_dataset(self, num_samples: int = 626) -> List[DocumentSample]:
+        """
+        Creates synthetic mock samples for unit tests, offline development, and dry-run training.
+        """
+        mock_samples: List[DocumentSample] = []
+        for i in range(num_samples):
+            dummy_img = Image.new("RGB", (300, 400), color=(245, 245, 240))
+            kv = {
+                "company": f"RETAIL STORE {i + 1} SDN BHD",
+                "date": f"{(i % 28) + 1:02d}/08/2026",
+                "address": f"{i + 10} COMMERCIAL AVENUE, KYIV",
+                "total": f"{10.0 + (i * 1.5):.2f}"
+            }
+            bboxes = {
+                "company": [50, 20, 250, 60],
+                "date": [50, 70, 150, 100],
+                "address": [50, 110, 280, 160],
+                "total": [180, 320, 280, 360]
+            }
+            sample = DocumentSample(
+                id=f"sroie_mock_{i:04d}",
+                image=dummy_img,
+                target_json=kv,
+                grounding_bboxes=bboxes,
+                task_name="sroie_receipt_extraction"
+            )
+            mock_samples.append(sample)
+        return mock_samples
+
