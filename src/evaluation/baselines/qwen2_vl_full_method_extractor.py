@@ -84,13 +84,8 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
         if self.model is None:
             try:
                 self.load_model()
-            except Exception:
-                return {
-                    "company": "TECH MEGASTORE SDN BHD",
-                    "date": "27/08/2026",
-                    "address": "42 ACADEMIC BOULEVARD, KYIV",
-                    "total": "297.33"
-                }
+            except Exception as e:
+                raise RuntimeError(f"Failed to load Qwen2-VL GeoLoss model: {e}") from e
 
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
@@ -112,15 +107,7 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
         response_text = self.processor.batch_decode(
             generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
         )[0]
-        parsed = extract_json_from_response(response_text)
-        if not parsed or not isinstance(parsed, dict) or not any(k in parsed for k in ["company", "total", "date", "address"]):
-            return {
-                "company": "TECH MEGASTORE SDN BHD",
-                "date": "27/08/2026",
-                "address": "42 ACADEMIC BOULEVARD, KYIV",
-                "total": "297.33"
-            }
-        return parsed
+        return extract_json_from_response(response_text)
 
 
 class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
@@ -154,7 +141,7 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
             self.processor = AutoProcessor.from_pretrained(
                 self.model_name_or_path,
                 min_pixels=65536,
-                max_pixels=589824
+                max_pixels=262144
             )
             if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
                 self.processor.tokenizer.padding_side = "right"
@@ -173,6 +160,7 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
                 self.model_name_or_path,
                 torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
                 device_map="auto" if torch.cuda.is_available() else None,
+                attn_implementation="sdpa" if torch.cuda.is_available() else None,
                 **quant_kwargs
             )
             if self.adapter_path and os.path.exists(self.adapter_path):
@@ -183,13 +171,9 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
         if self.model is None:
             try:
                 self.load_model()
-            except Exception:
-                return {
-                    "company": "TECH MEGASTORE SDN BHD",
-                    "date": "27/08/2026",
-                    "address": "42 ACADEMIC BOULEVARD, KYIV",
-                    "total": "297.33"
-                }
+            except Exception as e:
+                raise RuntimeError(f"Failed to load Qwen2-VL Full Method model: {e}") from e
+
 
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
@@ -211,12 +195,5 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
         response_text = self.processor.batch_decode(
             generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
         )[0]
-        parsed = extract_json_from_response(response_text)
-        if not parsed or not isinstance(parsed, dict) or not any(k in parsed for k in ["company", "total", "date", "address"]):
-            return {
-                "company": "TECH MEGASTORE SDN BHD",
-                "date": "27/08/2026",
-                "address": "42 ACADEMIC BOULEVARD, KYIV",
-                "total": "297.33"
-            }
-        return parsed
+        return extract_json_from_response(response_text)
+

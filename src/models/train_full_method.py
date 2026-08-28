@@ -46,6 +46,7 @@ try:
     from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
     from src.models.adapters import (
         get_targeted_cross_modal_lora_config,
+        get_standard_lora_config,
         prepare_model_for_qlora,
         verify_trainable_parameters,
         verify_gradient_flow
@@ -60,6 +61,7 @@ except ImportError:
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
     from experiments.src.models.adapters import (
         get_targeted_cross_modal_lora_config,
+        get_standard_lora_config,
         prepare_model_for_qlora,
         verify_trainable_parameters,
         verify_gradient_flow
@@ -86,6 +88,7 @@ def train_full_method_with_geometry_loss(
     lora_r: int = 16,
     lora_alpha: int = 32,
     lora_dropout: float = 0.05,
+    use_targeted_lora: bool = True,
     max_length: int = 1024,
     max_grad_norm: float = 1.0,
     dry_run: bool = False,
@@ -200,16 +203,25 @@ def train_full_method_with_geometry_loss(
     )
     model.config.use_cache = False
 
-    # 5. Attach Targeted LoRA & Initialize Spatial Grounding Head
-    lora_config = get_targeted_cross_modal_lora_config(
-        r=lora_r,
-        lora_alpha=lora_alpha,
-        lora_dropout=lora_dropout
-    )
+    # 5. Attach LoRA (Targeted Cross-Modal or Standard Language-only) & Initialize Spatial Grounding Head
+    if use_targeted_lora:
+        lora_config = get_targeted_cross_modal_lora_config(
+            r=lora_r,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout
+        )
+    else:
+        lora_config = get_standard_lora_config(
+            r=lora_r,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout,
+            target_modules=["q_proj", "v_proj", "k_proj", "o_proj"]
+        )
     peft_model = prepare_model_for_qlora(model, lora_config)
 
     hidden_size = getattr(model.config, "hidden_size", 1536)
     bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size).to(device)
+
 
     # 6. Setup 8-bit Paged Optimizer and Scheduler
     trainable_params = list(filter(lambda p: p.requires_grad, peft_model.parameters())) + list(bbox_head.parameters())

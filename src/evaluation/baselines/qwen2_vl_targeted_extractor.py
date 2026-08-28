@@ -57,7 +57,7 @@ class Qwen2VLTargetedLoRAExtractor(BaseDocumentExtractor):
             self.processor = AutoProcessor.from_pretrained(
                 self.model_name_or_path,
                 min_pixels=65536,
-                max_pixels=589824
+                max_pixels=262144
             )
             if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
                 self.processor.tokenizer.padding_side = "right"
@@ -76,12 +76,14 @@ class Qwen2VLTargetedLoRAExtractor(BaseDocumentExtractor):
                 self.model_name_or_path,
                 torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
                 device_map="auto" if torch.cuda.is_available() else None,
+                attn_implementation="sdpa" if torch.cuda.is_available() else None,
                 **quant_kwargs
             )
 
             if self.adapter_path and os.path.exists(self.adapter_path):
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         """
