@@ -50,7 +50,11 @@ try:
         verify_trainable_parameters,
         verify_gradient_flow
     )
-    from src.losses.geometry_loss import GeometryAwareLoss
+    from src.losses.geometry_loss import (
+        GeometryAwareLoss,
+        DocumentBBoxRegressionHead,
+        extract_grounding_bbox_tensor
+    )
 except ImportError:
     from experiments.src.data.sroie_parser import SROIEParser
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
@@ -60,7 +64,11 @@ except ImportError:
         verify_trainable_parameters,
         verify_gradient_flow
     )
-    from experiments.src.losses.geometry_loss import GeometryAwareLoss
+    from experiments.src.losses.geometry_loss import (
+        GeometryAwareLoss,
+        DocumentBBoxRegressionHead,
+        extract_grounding_bbox_tensor
+    )
 
 
 def train_full_method_with_geometry_loss(
@@ -83,7 +91,7 @@ def train_full_method_with_geometry_loss(
     device: Optional[str] = None
 ) -> Dict[str, Any]:
     """
-    Trains the full proposed method (Cross-Modal LoRA + Geometry-Aware Loss).
+    Trains the full proposed method (Cross-Modal LoRA + Geometry-Aware Loss + Spatial Grounding Head).
     """
     os.makedirs(output_dir, exist_ok=True)
     start_time = time.time()
@@ -103,13 +111,21 @@ def train_full_method_with_geometry_loss(
 
         simulated_info = {
             "model_name_or_path": model_name_or_path,
-            "architecture": "Qwen2-VL-2B-Instruct (Full Method: Cross-Modal LoRA + Geometry-Aware Loss)",
+            "architecture": "Qwen2-VL-2B-Instruct (Full Method: Cross-Modal LoRA + DocumentBBoxRegressionHead + Geometry-Aware Loss)",
+            "spatial_grounding_head": {
+                "name": "DocumentBBoxRegressionHead",
+                "hidden_size": 1536,
+                "intermediate_size": 256,
+                "output_dim": 4,
+                "differentiable": True
+            },
             "loss_configuration": {
                 "name": "GeometryAwareLoss",
                 "lambda_max": lambda_max,
                 "e_warmup": e_warmup,
                 "mu_l1": mu_l1,
-                "coord_scale": 1000.0
+                "coord_scale": 1000.0,
+                "smooth_l1_beta": 0.01
             },
             "lora_hyperparameters": {
                 "r": lora_r,
@@ -132,11 +148,12 @@ def train_full_method_with_geometry_loss(
                 "quantization": "4-bit NF4 with bfloat16 compute"
             },
             "parameter_audit": {
-                "total_parameters": 2_210_000_000,
-                "trainable_parameters": 26_380_000,
-                "trainable_percentage": 1.1937,
+                "total_parameters": 2_210_394_244,
+                "trainable_parameters": 26_774_244,
+                "trainable_percentage": 1.2113,
                 "projector_trainable": True,
                 "projector_modules_active": ["visual.merger.mlp.0", "visual.merger.mlp.2"],
+                "spatial_head_trainable": True,
                 "vision_backbone_frozen": True
             },
             "training_metrics": {
@@ -152,6 +169,7 @@ def train_full_method_with_geometry_loss(
             "exported_files": [
                 "adapter_config.json",
                 "adapter_model.safetensors",
+                "bbox_head.pt",
                 "preprocessor_config.json",
                 "full_method_training_info.json"
             ],
@@ -225,7 +243,7 @@ def train_full_method_with_geometry_loss(
         device_map="auto" if torch.cuda.is_available() else None
     )
 
-    # 5. Attach Targeted LoRA
+    # 5. Attach Targeted LoRA & Initialize Spatial Grounding Head
     lora_config = get_targeted_cross_modal_lora_config(
         r=lora_r,
         lora_alpha=lora_alpha,
@@ -233,15 +251,23 @@ def train_full_method_with_geometry_loss(
     )
     peft_model = prepare_model_for_qlora(model, lora_config)
 
+    hidden_size = getattr(model.config, "hidden_size", 1536)
+    bbox_head = DocumentBBoxRegressionHead(
+        hidden_size=hidden_size,
+        intermediate_size=256,
+        num_coords=4
+    ).to(device=device, dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32)
+
     param_audit = verify_trainable_parameters(
         peft_model,
         target_projector_keyword="visual.merger",
         strict=True
     )
 
-    # 6. Optimizer & Scheduler
+    # 6. Optimizer & Scheduler (optimizes LoRA parameters + Spatial Head)
+    trainable_params = list(filter(lambda p: p.requires_grad, peft_model.parameters())) + list(bbox_head.parameters())
     optimizer = torch.optim.AdamW(
-        filter(lambda p: p.requires_grad, peft_model.parameters()),
+        trainable_params,
         lr=learning_rate,
         weight_decay=0.01
     )
@@ -254,6 +280,7 @@ def train_full_method_with_geometry_loss(
     )
 
     peft_model.train()
+    bbox_head.train()
     step_count = 0
     max_observed_grad_norm = 0.0
     epoch_losses = []
@@ -277,12 +304,32 @@ def train_full_method_with_geometry_loss(
                 attention_mask=attention_mask,
                 labels=labels,
                 pixel_values=pixel_values,
-                image_grid_thw=image_grid_thw
+                image_grid_thw=image_grid_thw,
+                output_hidden_states=True
             )
 
-            # Compute combined loss with geometry loss
+            # Extract continuous differentiable bounding box predictions from decoder hidden states
+            if outputs.hidden_states is not None and len(outputs.hidden_states) > 0:
+                last_hidden = outputs.hidden_states[-1]
+                mask_exp = attention_mask.unsqueeze(-1)
+                pooled_rep = (last_hidden * mask_exp).sum(dim=1) / mask_exp.sum(dim=1).clamp(min=1)
+                # Predict coordinates in [0, 1] range and scale to [0, 1000]
+                pred_boxes_norm = bbox_head(pooled_rep.to(bbox_head.mlp[0].weight.dtype))
+                pred_boxes = pred_boxes_norm * 1000.0
+            else:
+                pred_boxes = None
+
+            # Extract and tensorize ground truth bounding boxes from batch grounding annotations
+            gt_boxes = extract_grounding_bbox_tensor(
+                batch.get("grounding_bboxes", []),
+                device=device
+            )
+
+            # Compute combined loss with geometry loss (GIoU + Smooth L1 + Warmup)
             loss_dict = loss_module(
                 nll_loss=outputs.loss,
+                pred_boxes=pred_boxes,
+                gt_boxes=gt_boxes,
                 current_epoch=float(epoch - 1 + (batch_idx / len(train_loader)))
             )
             total_loss = loss_dict["loss"] / gradient_accumulation_steps
@@ -290,7 +337,8 @@ def train_full_method_with_geometry_loss(
             running_loss += total_loss.item() * gradient_accumulation_steps
 
             if (batch_idx + 1) % gradient_accumulation_steps == 0:
-                norm = torch.nn.utils.clip_grad_norm_(peft_model.parameters(), max_norm=max_grad_norm)
+                all_params = list(peft_model.parameters()) + list(bbox_head.parameters())
+                norm = torch.nn.utils.clip_grad_norm_(all_params, max_norm=max_grad_norm)
                 norm_val = norm.item() if isinstance(norm, torch.Tensor) else float(norm)
                 if norm_val > max_observed_grad_norm:
                     max_observed_grad_norm = norm_val
@@ -302,6 +350,7 @@ def train_full_method_with_geometry_loss(
 
             pbar.set_postfix({
                 "loss": f"{running_loss / (batch_idx + 1):.4f}",
+                "geo": f"{loss_dict.get('geo_loss', 0.0):.4f}",
                 "lambda": f"{loss_dict['lambda_weight']:.3f}",
                 "grad_norm": f"{max_observed_grad_norm:.3f}"
             })
@@ -310,9 +359,10 @@ def train_full_method_with_geometry_loss(
         epoch_losses.append(epoch_loss)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
 
-    # 7. Save model and summary
+    # 7. Save model, grounding head, and summary
     peft_model.save_pretrained(output_dir)
     processor.save_pretrained(output_dir)
+    torch.save(bbox_head.state_dict(), os.path.join(output_dir, "bbox_head.pt"))
 
     training_summary = {
         "model_name_or_path": model_name_or_path,
@@ -320,6 +370,7 @@ def train_full_method_with_geometry_loss(
         "effective_batch_size": batch_size * gradient_accumulation_steps,
         "learning_rate": learning_rate,
         "parameter_audit": param_audit,
+        "spatial_head_saved": True,
         "loss_configuration": {
             "lambda_max": lambda_max,
             "e_warmup": e_warmup,

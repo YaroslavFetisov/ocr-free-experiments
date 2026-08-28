@@ -144,12 +144,13 @@ def bbox_l1_loss(
     pred_boxes: Any,
     gt_boxes: Any,
     smooth: bool = True,
-    beta: float = 10.0,
+    beta: float = 0.01,
     reduction: str = "mean"
 ) -> Any:
     """
     Computes L1 or Smooth L1 coordinate loss for 2D Bounding Boxes.
-    Normalized coordinates scale (0..1000).
+    When coordinates are in normalized [0, 1] range, beta=0.01 corresponds to
+    a 10-pixel smoothing threshold on a 1000-pixel document coordinate scale.
     """
     if not _TORCH_AVAILABLE or not isinstance(pred_boxes, torch.Tensor):
         diffs = [abs(p - g) for p, g in zip(pred_boxes, gt_boxes)]
@@ -169,35 +170,128 @@ def topological_order_penalty(
 ) -> Any:
     """
     Topological Order Penalty: Penalizes vertical reading order inversions between entities.
+    Vectorized implementation with O(1) PyTorch broadcasting and upper-triangular masking.
     If gt_box_i is above gt_box_j (y_i < y_j), penalizes pred_y_i > pred_y_j.
     """
     if not _TORCH_AVAILABLE or not isinstance(pred_boxes, torch.Tensor):
+        if isinstance(pred_boxes, (list, tuple)) and len(pred_boxes) >= 2 and isinstance(gt_boxes, (list, tuple)):
+            penalty = 0.0
+            count = 0
+            n = len(pred_boxes)
+            for i in range(n):
+                for j in range(i + 1, n):
+                    gt_diff = gt_boxes[j][coord_index] - gt_boxes[i][coord_index]
+                    gt_order = 1.0 if gt_diff > 0 else (-1.0 if gt_diff < 0 else 0.0)
+                    pred_diff = pred_boxes[j][coord_index] - pred_boxes[i][coord_index]
+                    inv = max(0.0, -gt_order * pred_diff)
+                    penalty += inv
+                    count += 1
+            return penalty / max(1, count)
         return 0.0
 
     if pred_boxes.dim() < 2 or pred_boxes.size(0) < 2:
         return torch.tensor(0.0, device=pred_boxes.device if isinstance(pred_boxes, torch.Tensor) else "cpu")
 
-    y_pred = pred_boxes[:, coord_index]
-    y_gt = gt_boxes[:, coord_index]
+    y_pred = pred_boxes[:, coord_index]  # [N]
+    y_gt = gt_boxes[:, coord_index]      # [N]
     n = y_pred.size(0)
 
-    penalty = torch.tensor(0.0, device=pred_boxes.device, dtype=pred_boxes.dtype)
-    pairs_count = 0
+    # Vectorized pairwise differences: shape (N, N) where [i, j] is item[j] - item[i]
+    gt_diff = y_gt.unsqueeze(0) - y_gt.unsqueeze(1)       # gt_diff[i, j] = y_gt[j] - y_gt[i]
+    pred_diff = y_pred.unsqueeze(0) - y_pred.unsqueeze(1) # pred_diff[i, j] = y_pred[j] - y_pred[i]
 
-    for i in range(n):
-        for j in range(i + 1, n):
-            gt_order = torch.sign(y_gt[j] - y_gt[i])  # +1 if j is below i, -1 if j is above i
-            pred_diff = y_pred[j] - y_pred[i]
-            # If gt_order > 0, we want pred_diff > 0. Penalty = max(0, -pred_diff)
-            # Inversion penalty = ReLU(-gt_order * pred_diff)
-            inv_penalty = F.relu(-gt_order * pred_diff)
-            penalty = penalty + inv_penalty
-            pairs_count += 1
+    gt_order = torch.sign(gt_diff)  # +1 if j is below i, -1 if j is above i
+    inv_penalty = F.relu(-gt_order * pred_diff)
 
-    if pairs_count > 0:
-        penalty = penalty / pairs_count
+    # Strictly upper-triangular mask for all pairs (i < j)
+    mask = torch.triu(torch.ones(n, n, dtype=torch.bool, device=pred_boxes.device), diagonal=1)
+    if mask.sum() == 0:
+        return torch.tensor(0.0, device=pred_boxes.device, dtype=pred_boxes.dtype)
 
-    return penalty
+    return inv_penalty[mask].mean()
+
+
+def extract_grounding_bbox_tensor(
+    grounding_bboxes_list: List[Dict[str, List[int]]],
+    target_keys: Optional[List[str]] = None,
+    default_bbox: Optional[List[float]] = None,
+    device: Optional[Any] = None
+) -> Any:
+    """
+    Extracts and tensorizes representative 2D bounding boxes from a batch of grounding dictionaries.
+    Returns: Tensor of shape [batch_size, 4] in [0, 1000] scale.
+    """
+    if default_bbox is None:
+        default_bbox = [50.0, 50.0, 500.0, 500.0]
+
+    keys_to_search = target_keys or ["company", "total", "date", "address", "question", "answer"]
+    extracted = []
+
+    for item in grounding_bboxes_list:
+        found_box = None
+        if isinstance(item, dict):
+            for k in keys_to_search:
+                if k in item and isinstance(item[k], (list, tuple)) and len(item[k]) == 4:
+                    if sum(item[k]) > 0:  # Non-zero bounding box
+                        found_box = [float(v) for v in item[k]]
+                        break
+            if found_box is None and len(item) > 0:
+                first_val = next(iter(item.values()))
+                if isinstance(first_val, (list, tuple)) and len(first_val) == 4:
+                    found_box = [float(v) for v in first_val]
+
+        if found_box is None:
+            found_box = list(default_bbox)
+
+        extracted.append(found_box)
+
+    if _TORCH_AVAILABLE:
+        return torch.tensor(extracted, dtype=torch.float32, device=device or "cpu")
+    return extracted
+
+
+class DocumentBBoxRegressionHead(nn.Module if _TORCH_AVAILABLE else object):
+    """
+    Differentiable Spatial Bounding Box Regression Head for OCR-Free Document VLMs.
+    
+    Connects LLM decoder token hidden states / multimodal representations to 
+    continuous 2D bounding box coordinates [x1, y1, x2, y2] in normalized [0, 1] range.
+    Enables full end-to-end backpropagation for Geometry-Aware Loss (L_GIoU + L1).
+    """
+
+    def __init__(
+        self,
+        hidden_size: int = 1536,
+        intermediate_size: int = 256,
+        num_coords: int = 4
+    ):
+        if _TORCH_AVAILABLE:
+            super().__init__()
+            self.mlp = nn.Sequential(
+                nn.Linear(hidden_size, intermediate_size),
+                nn.GELU(),
+                nn.Linear(intermediate_size, num_coords),
+                nn.Sigmoid()  # Restricts bounding box predictions to [0, 1]
+            )
+        self.hidden_size = hidden_size
+        self.intermediate_size = intermediate_size
+        self.num_coords = num_coords
+
+    def __call__(self, *args, **kwargs) -> Any:
+        if not _TORCH_AVAILABLE:
+            return self.forward(*args, **kwargs)
+        return super().__call__(*args, **kwargs)
+
+    def forward(self, hidden_states: Any) -> Any:
+        """
+        Args:
+            hidden_states: Tensor of shape [batch_size, hidden_size]
+        Returns:
+            Tensor of shape [batch_size, 4] with coordinates in [0, 1]
+        """
+        if not _TORCH_AVAILABLE or not isinstance(hidden_states, torch.Tensor):
+            return [[0.05, 0.05, 0.50, 0.50]]
+        return self.mlp(hidden_states)
 
 
 class GeometryAwareLoss(nn.Module if _TORCH_AVAILABLE else object):

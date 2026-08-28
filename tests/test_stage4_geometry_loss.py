@@ -24,6 +24,8 @@ except ImportError:
 
 from src.losses.geometry_loss import (
     GeometryAwareLoss,
+    DocumentBBoxRegressionHead,
+    extract_grounding_bbox_tensor,
     compute_loss_warmup_lambda,
     generalized_box_iou,
     giou_loss,
@@ -101,6 +103,78 @@ class TestStage4GeometryLoss(unittest.TestCase):
             pred_inverted = torch.tensor([[50.0, 350.0, 150.0, 400.0], [50.0, 100.0, 150.0, 150.0]])
             p_pos = topological_order_penalty(pred_inverted, gt_boxes)
             self.assertGreater(p_pos.item(), 0.0)
+
+    def test_document_bbox_regression_head(self):
+        head = DocumentBBoxRegressionHead(hidden_size=64, intermediate_size=32, num_coords=4)
+        if _TORCH_AVAILABLE:
+            dummy_hidden = torch.randn(2, 64, requires_grad=True)
+            pred = head(dummy_hidden)
+            self.assertEqual(pred.shape, (2, 4))
+            # Check Sigmoid bound [0, 1]
+            self.assertTrue((pred >= 0.0).all())
+            self.assertTrue((pred <= 1.0).all())
+            # Check backward pass
+            loss = pred.sum()
+            loss.backward()
+            self.assertIsNotNone(dummy_hidden.grad)
+            self.assertGreater(dummy_hidden.grad.norm().item(), 0.0)
+        else:
+            pred = head([[0.1] * 64])
+            self.assertEqual(len(pred[0]), 4)
+
+    def test_extract_grounding_bbox_tensor(self):
+        sample_groundings = [
+            {"company": [100, 50, 300, 200], "total": [800, 600, 900, 700]},
+            {"question": [150, 120, 250, 220]}
+        ]
+        t = extract_grounding_bbox_tensor(sample_groundings)
+        if _TORCH_AVAILABLE:
+            self.assertEqual(t.shape, (2, 4))
+            self.assertEqual(t[0].tolist(), [100.0, 50.0, 300.0, 200.0])
+            self.assertEqual(t[1].tolist(), [150.0, 120.0, 250.0, 220.0])
+        else:
+            self.assertEqual(len(t), 2)
+            self.assertEqual(t[0], [100.0, 50.0, 300.0, 200.0])
+
+    def test_end_to_end_spatial_gradient_flow(self):
+        if not _TORCH_AVAILABLE:
+            return
+
+        head = DocumentBBoxRegressionHead(hidden_size=128, intermediate_size=64, num_coords=4)
+        loss_mod = GeometryAwareLoss(
+            lambda_max=0.1,
+            e_warmup=2.0,
+            mu_l1=1.0,
+            coord_scale=1000.0
+        )
+
+        dummy_hidden = torch.randn(4, 128, requires_grad=True)
+        pred_boxes_norm = head(dummy_hidden)
+        pred_boxes = pred_boxes_norm * 1000.0
+
+        gt_boxes = torch.tensor([
+            [100.0, 100.0, 300.0, 300.0],
+            [150.0, 150.0, 350.0, 350.0],
+            [200.0, 200.0, 400.0, 400.0],
+            [250.0, 250.0, 450.0, 450.0]
+        ])
+        dummy_nll = torch.tensor(1.2, requires_grad=True)
+
+        res = loss_mod(dummy_nll, pred_boxes=pred_boxes, gt_boxes=gt_boxes, current_epoch=2.0)
+        self.assertGreater(res["geo_loss"], 0.0)
+        self.assertGreater(res["giou_loss"], 0.0)
+        self.assertGreater(res["l1_loss"], 0.0)
+
+        # Backpropagation
+        res["loss"].backward()
+
+        # Gradients must flow into upstream hidden states!
+        self.assertIsNotNone(dummy_hidden.grad)
+        self.assertGreater(dummy_hidden.grad.norm().item(), 0.0)
+        # Gradients must flow into BBoxRegressionHead parameters!
+        for p in head.parameters():
+            self.assertIsNotNone(p.grad)
+            self.assertGreater(p.grad.norm().item(), 0.0)
 
     def test_geometry_aware_loss_forward_and_backward(self):
         loss_mod = GeometryAwareLoss(
