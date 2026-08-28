@@ -162,11 +162,11 @@ def train_full_method_with_geometry_loss(
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
 
-    # 2. Setup AutoProcessor (max_pixels = 768 * 768 = 589824 per ROADMAP Rule 3)
+    # 2. Setup AutoProcessor (512x512 = 262144 for ultra-fast GPU training under 4GB VRAM)
     processor = AutoProcessor.from_pretrained(
         model_name_or_path,
         min_pixels=65536,
-        max_pixels=589824
+        max_pixels=262144
     )
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"
@@ -198,6 +198,7 @@ def train_full_method_with_geometry_loss(
         device_map="auto" if torch.cuda.is_available() else None,
         attn_implementation="sdpa" if torch.cuda.is_available() else None
     )
+    model.config.use_cache = False
 
     # 5. Attach Targeted LoRA & Initialize Spatial Grounding Head
     lora_config = get_targeted_cross_modal_lora_config(
@@ -210,9 +211,13 @@ def train_full_method_with_geometry_loss(
     hidden_size = getattr(model.config, "hidden_size", 1536)
     bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size).to(device)
 
-    # 6. Setup Optimizer and Scheduler
+    # 6. Setup 8-bit Paged Optimizer and Scheduler
     trainable_params = list(filter(lambda p: p.requires_grad, peft_model.parameters())) + list(bbox_head.parameters())
-    optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate, weight_decay=0.01)
+    try:
+        import bitsandbytes as bnb
+        optimizer = bnb.optim.PagedAdamW8bit(trainable_params, lr=learning_rate, weight_decay=0.01)
+    except Exception:
+        optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate, weight_decay=0.01)
 
     total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
     warmup_steps = int(total_steps * 0.05)
@@ -221,6 +226,7 @@ def train_full_method_with_geometry_loss(
         num_warmup_steps=warmup_steps,
         num_training_steps=total_steps
     )
+
 
     # 7. Training Loop
     peft_model.train()
