@@ -22,6 +22,7 @@ ENV/
 *.onnx
 results/checkpoints/
 results/logs/
+results/test_*
 runs/
 
 # Large generated datasets & benchmark image caches (keep metadata.json and summary)
