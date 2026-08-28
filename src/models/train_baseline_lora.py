@@ -200,14 +200,15 @@ def train_baseline_lora(
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
                 step_count += 1
 
             pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}"})
 
         epoch_loss = running_loss / len(train_loader)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
 
 
     # 8. Save Trained Adapters

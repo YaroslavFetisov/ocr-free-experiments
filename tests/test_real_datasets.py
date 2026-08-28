@@ -97,8 +97,25 @@ class TestRealDatasetsIntegration(unittest.TestCase):
         self.assertFalse(sample.id.startswith("funsd_mock"))
         self.assertGreater(len(sample.target_json), 0)
 
+    def test_sroie_memory_consumption_under_threshold(self):
+        """Regression test: loading all 626 SROIE train samples must consume < 1.0 GB RAM."""
+        import psutil, os
+        process = psutil.Process(os.getpid())
+        ram_before = process.memory_info().rss / (1024**2)
+        
+        train_samples = self.sroie_parser.parse_from_huggingface(split="train")
+        self.assertEqual(len(train_samples), 626)
+        
+        ram_after = process.memory_info().rss / (1024**2)
+        ram_delta = ram_after - ram_before
+        
+        # Verify RAM increase for 626 samples is strictly below 500 MB (safely below 1.0 GB ceiling)
+        self.assertLess(ram_delta, 500.0, f"RAM growth too high: {ram_delta:.1f} MB")
+        self.assertLess(ram_after, 1500.0, f"Total process RAM too high: {ram_after:.1f} MB")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

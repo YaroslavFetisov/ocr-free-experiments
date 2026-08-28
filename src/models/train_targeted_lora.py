@@ -278,8 +278,6 @@ def train_targeted_cross_modal_lora(
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
                 step_count += 1
 
             pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}"})
@@ -287,6 +285,9 @@ def train_targeted_cross_modal_lora(
         epoch_loss = running_loss / len(train_loader)
         epoch_losses.append(epoch_loss)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f} (Max Grad Norm: {max_observed_grad_norm:.3f})")
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
 
     # 9. Save Trained Adapters and Metadata
     peft_model.save_pretrained(output_dir)

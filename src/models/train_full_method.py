@@ -291,8 +291,6 @@ def train_full_method_with_geometry_loss(
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad()
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
                 step_count += 1
 
             pbar.set_postfix({
@@ -305,6 +303,9 @@ def train_full_method_with_geometry_loss(
         epoch_loss = running_loss / len(train_loader)
         epoch_losses.append(epoch_loss)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
 
     # 7. Save model, grounding head, and summary
     peft_model.save_pretrained(output_dir)
