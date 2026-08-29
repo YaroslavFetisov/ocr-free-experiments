@@ -231,6 +231,7 @@ class TestNotebookAndCodeIntegrity(unittest.TestCase):
     """
 
     def test_production_notebooks_do_not_enable_simulation(self):
+        import ast
         import json
         import os
 
@@ -240,19 +241,61 @@ class TestNotebookAndCodeIntegrity(unittest.TestCase):
                 nb_path = os.path.join(notebooks_dir, nb_file)
                 with open(nb_path, "r", encoding="utf-8") as f:
                     nb_json = json.load(f)
-                
+
                 for idx, cell in enumerate(nb_json.get("cells", [])):
+                    if cell.get("cell_type") != "code":
+                        continue
                     src = "".join(cell.get("source", []))
-                    self.assertNotIn(
-                        "simulation_mode=True",
-                        src.replace(" ", ""),
-                        f"Notebook {nb_file} Cell {idx} has simulation_mode=True enabled!"
-                    )
-                    self.assertNotIn(
-                        "dry_run=True",
-                        src.replace(" ", ""),
-                        f"Notebook {nb_file} Cell {idx} has dry_run=True enabled!"
-                    )
+                    if not src.strip():
+                        continue
+
+                    # Filter out IPython magics (e.g. %load_ext, !pip) before parsing AST
+                    clean_lines = [
+                        line for line in src.splitlines()
+                        if not line.strip().startswith(("%", "!", "?"))
+                    ]
+                    clean_src = "\n".join(clean_lines)
+
+                    try:
+                        tree = ast.parse(clean_src)
+                    except SyntaxError:
+                        continue
+
+                    for node in ast.walk(tree):
+                        # 1. Check keyword arguments in function calls
+                        if isinstance(node, ast.Call):
+                            for kw in node.keywords:
+                                if kw.arg in ["simulation_mode", "dry_run", "is_mock"]:
+                                    if isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                                        self.fail(
+                                            f"Notebook {nb_file} Cell {idx} calls function with {kw.arg}=True!"
+                                        )
+
+                        # 2. Check variable assignments
+                        elif isinstance(node, ast.Assign):
+                            for target in node.targets:
+                                if isinstance(target, ast.Name) and target.id in [
+                                    "simulation_mode",
+                                    "dry_run",
+                                    "is_mock",
+                                ]:
+                                    if isinstance(node.value, ast.Constant) and node.value.value is True:
+                                        self.fail(
+                                            f"Notebook {nb_file} Cell {idx} assigns {target.id} = True!"
+                                        )
+
+    def test_run_baselines_defaults_to_non_simulated(self):
+        import inspect
+        from src.evaluation.run_baselines import run_baseline_benchmark
+
+        sig = inspect.signature(run_baseline_benchmark)
+        self.assertIn("simulation_mode", sig.parameters)
+        self.assertIs(
+            sig.parameters["simulation_mode"].default,
+            False,
+            "run_baseline_benchmark must default to simulation_mode=False!"
+        )
+
 
 
 if __name__ == "__main__":
