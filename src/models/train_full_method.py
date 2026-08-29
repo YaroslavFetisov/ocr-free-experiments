@@ -336,7 +336,7 @@ def train_full_method_with_geometry_loss(
                 optimizer.zero_grad()
                 step_count += 1
 
-            if (batch_idx + 1) % 25 == 0 and torch.cuda.is_available():
+            if (batch_idx + 1) % 10 == 0 and torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
             vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
