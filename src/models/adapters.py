@@ -225,24 +225,36 @@ def verify_gradient_flow(
 
 def prepare_model_for_qlora(
     model: Any,
-    lora_config: Any
+    lora_config: Any,
+    use_gradient_checkpointing: bool = True
 ) -> Any:
     """
     Prepares a quantized VLM for QLoRA training with gradient checkpointing.
+    Handles both quantized (4-bit/8-bit NF4) and non-quantized models cleanly.
     """
     if not _PEFT_AVAILABLE:
         raise RuntimeError("PEFT library is required to prepare model for QLoRA.")
 
-    # Enable gradient checkpointing and prepare model for k-bit training
-    try:
+    # 1. Enable k-bit preparation for quantized models or gradient checkpointing
+    is_quantized = getattr(model, "is_loaded_in_4bit", False) or getattr(model, "is_loaded_in_8bit", False)
+    if is_quantized:
         from peft import prepare_model_for_kbit_training
-        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-    except Exception:
-        pass
+        model = prepare_model_for_kbit_training(
+            model,
+            use_gradient_checkpointing=use_gradient_checkpointing
+        )
+    else:
+        if hasattr(model, "enable_input_require_grads"):
+            model.enable_input_require_grads()
+        if use_gradient_checkpointing and hasattr(model, "gradient_checkpointing_enable"):
+            model.gradient_checkpointing_enable()
 
+    # 2. Attach PEFT adapter
     peft_model = get_peft_model(model, lora_config)
-    try:
+
+    # 3. Print audit summary if available
+    if hasattr(peft_model, "print_trainable_parameters"):
         peft_model.print_trainable_parameters()
-    except Exception:
-        pass
+
     return peft_model
+
