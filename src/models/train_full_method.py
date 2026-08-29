@@ -219,8 +219,20 @@ def train_full_method_with_geometry_loss(
         )
     peft_model = prepare_model_for_qlora(model, lora_config)
 
+    # Verify Parameter Isolation
+    param_audit = verify_trainable_parameters(
+        peft_model,
+        target_projector_keyword="visual.merger" if use_targeted_lora else None,
+        strict=False
+    )
+    print(f"[AUDIT] Total Params: {param_audit['total_parameters']:,}")
+    print(f"[AUDIT] Trainable Params: {param_audit['trainable_parameters']:,} ({param_audit['trainable_pct']}%)")
+    print(f"[AUDIT] Projector Trainable: {param_audit['projector_trainable']}")
+    print(f"[AUDIT] Vision Backbone Frozen: {param_audit['vision_backbone_frozen']}")
+
     hidden_size = getattr(model.config, "hidden_size", 1536)
     bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size).to(device)
+
 
 
     # 6. Setup 8-bit Paged Optimizer and Scheduler
