@@ -83,25 +83,31 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
             )
 
             if self.adapter_path:
-                if not os.path.exists(self.adapter_path):
+                safetensors_file = os.path.join(self.adapter_path, "adapter_model.safetensors")
+                bin_file = os.path.join(self.adapter_path, "adapter_model.bin")
+                if not (os.path.exists(safetensors_file) or os.path.exists(bin_file)):
                     raise FileNotFoundError(
-                        f"Adapter weights not found at '{self.adapter_path}'. "
+                        f"Adapter weights ('adapter_model.safetensors') not found at '{self.adapter_path}'. "
                         f"Please run baseline training (Stage 2 / Notebook 01) first!"
                     )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
 
-
-
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         """
         Runs multimodal inference with Qwen2-VL.
         """
+        if getattr(self, "_load_failed", False):
+            raise RuntimeError(f"Cannot run predict: model failed to load previously ({getattr(self, '_load_error', 'Unknown')})")
+
         if self.model is None:
             try:
                 self.load_model()
             except Exception as e:
+                self._load_failed = True
+                self._load_error = str(e)
                 raise RuntimeError(f"Failed to load Qwen2-VL baseline model: {e}") from e
+
 
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Analyze the provided document image and "
