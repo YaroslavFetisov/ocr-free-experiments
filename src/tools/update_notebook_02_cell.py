@@ -5,52 +5,7 @@ with open(nb_path, "r", encoding="utf-8") as f:
     nb = json.load(f)
 
 for cell in nb["cells"]:
-    # 1. Update Cell 2 (Training check)
-    if cell.get("cell_type") == "code" and any("train_full_method_with_geometry_loss" in line for line in cell.get("source", [])):
-        cell["source"] = [
-            "from src.models.train_full_method import train_full_method_with_geometry_loss\n",
-            "\n",
-            "full_method_output_dir = \"results/checkpoints/qwen2_vl_full_method_geoloss\"\n",
-            "safetensors_path = os.path.join(full_method_output_dir, \"adapter_model.safetensors\")\n",
-            "bbox_path = os.path.join(full_method_output_dir, \"bbox_head.pt\")\n",
-            "summary_path = os.path.join(full_method_output_dir, \"full_method_training_info.json\")\n",
-            "\n",
-            "# Robust check: verify directory, valid weights (>1MB), bbox head (>100KB), and training summary\n",
-            "weights_ready = (\n",
-            "    os.path.exists(safetensors_path) and os.path.getsize(safetensors_path) > 1024 * 1024 and\n",
-            "    os.path.exists(bbox_path) and os.path.getsize(bbox_path) > 100 * 1024 and\n",
-            "    os.path.exists(summary_path) and os.path.getsize(summary_path) > 0\n",
-            ")\n",
-            "\n",
-            "if weights_ready:\n",
-            "    print(f\"[INFO] Full Method checkpoint already trained and fully intact at: {full_method_output_dir}\")\n",
-            "    print(f\"[INFO] Adapter weights: {os.path.getsize(safetensors_path) / (1024**2):.1f} MB | Spatial Head: {os.path.getsize(bbox_path) / 1024:.1f} KB\")\n",
-            "    with open(summary_path, \"r\", encoding=\"utf-8\") as f:\n",
-            "        train_summary = json.load(f)\n",
-            "else:\n",
-            "    train_summary = train_full_method_with_geometry_loss(\n",
-            "        model_name_or_path=\"Qwen/Qwen2-VL-2B-Instruct\",\n",
-            "        output_dir=full_method_output_dir,\n",
-            "        epochs=6,\n",
-            "        batch_size=1,\n",
-            "        gradient_accumulation_steps=4,\n",
-            "        learning_rate=2e-4,\n",
-            "        lambda_max=0.10,\n",
-            "        e_warmup=2.0,\n",
-            "        mu_l1=1.0,\n",
-            "        lora_r=16,\n",
-            "        lora_alpha=32,\n",
-            "        lora_dropout=0.05,\n",
-            "        dry_run=not torch.cuda.is_available()\n",
-            "    )\n",
-            "\n",
-            "print(\"\\n[TRAINING SUMMARY]\")\n",
-            "print(json.dumps(train_summary.get(\"training_metrics\", train_summary), indent=2))\n"
-        ]
-        cell["outputs"] = []
-        cell["execution_count"] = None
-
-    # 2. Update Cell 3 (Benchmark evaluation)
+    # Update Cell 3 (Benchmark evaluation)
     if cell.get("cell_type") == "code" and any("DocumentEvaluator" in line for line in cell.get("source", [])):
         cell["source"] = [
             "from tqdm import tqdm\n",
@@ -86,7 +41,7 @@ for cell in nb["cells"]:
             "\n",
             "print(f\"Evaluating {len(benchmark_samples)} samples across 6 degradation levels (L0..L5)...\")\n",
             "\n",
-            "# Check checkpoint availability to construct candidate models\n",
+            "# Define full 6-model research matrix\n",
             "all_model_candidates = {\n",
             "    \"1_Cascade_EasyOCR\": (CascadeOCRExtractor, None),\n",
             "    \"2_Donut_Base\": (DonutDocumentExtractor, None),\n",
@@ -97,15 +52,19 @@ for cell in nb["cells"]:
             "}\n",
             "\n",
             "models_dict = {}\n",
+            "skipped_models = {}\n",
             "for model_key, (cls_ref, ckpt_dir) in all_model_candidates.items():\n",
             "    if ckpt_dir is not None:\n",
             "        weights_file = os.path.join(ckpt_dir, \"adapter_model.safetensors\")\n",
             "        if not os.path.exists(weights_file) or os.path.getsize(weights_file) < 1024 * 1024:\n",
-            "            print(f\"[INFO] Skipping {model_key}: checkpoint not trained yet at '{ckpt_dir}'.\")\n",
+            "            reason = f\"Checkpoint not trained yet at '{ckpt_dir}'\"\n",
+            "            skipped_models[model_key] = reason\n",
+            "            print(f\"[INFO] Skipping {model_key}: {reason}\")\n",
             "            continue\n",
             "    try:\n",
             "        models_dict[model_key] = cls_ref()\n",
             "    except Exception as e:\n",
+            "        skipped_models[model_key] = str(e)\n",
             "        print(f\"[WARNING] Could not instantiate {model_key}: {e}. Skipping.\")\n",
             "\n",
             "print(f\"\\n[ACTIVE BENCHMARK MODELS ({len(models_dict)})]: {list(models_dict.keys())}\")\n",
@@ -152,7 +111,24 @@ for cell in nb["cells"]:
             "    # Save intermediate checkpoint after each completed model\n",
             "    evaluator.save_report(all_benchmark_results, filename=\"final_benchmark_results.json\")\n",
             "\n",
-            "print(f\"\\n[BENCHMARK EVALUATION COMPLETED] Evaluated models saved to: {final_res_path}\")\n"
+            "# Final structured summary across full 6-model matrix\n",
+            "print(f\"\\n{'='*80}\")\n",
+            "print(\"STAGE 5 BENCHMARK MATRIX SUMMARY (L0 - L5)\")\n",
+            "print(f\"{'='*80}\")\n",
+            "print(f\"{'Model':<28} | {'L0 F1':<7} | {'L1 F1':<7} | {'L2 F1':<7} | {'L3 F1':<7} | {'L4 F1':<7} | {'L5 F1':<7} | {'Mean RDI'}\")\n",
+            "print(f\"{'-'*80}\")\n",
+            "levels = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5']\n",
+            "for model_key in all_model_candidates.keys():\n",
+            "    if model_key in all_benchmark_results:\n",
+            "        rep = all_benchmark_results[model_key]\n",
+            "        by_lvl = rep.get('metrics_by_degradation_level', {})\n",
+            "        f1_str = ' | '.join(f\"{by_lvl.get(l, {}).get('entity_f1', 0.0)*100:5.1f}%\" for l in levels)\n",
+            "        mean_rdi = rep.get('overall_summary', {}).get('mean_perturbed_rdi_f1', 0.0)\n",
+            "        print(f\"{model_key:<28} | {f1_str} | {mean_rdi:5.1f}%\")\n",
+            "    else:\n",
+            "        print(f\"{model_key:<28} | [SKIPPED - checkpoint not trained yet]\")\n",
+            "print(f\"{'='*80}\")\n",
+            "print(f\"\\n[BENCHMARK EVALUATION COMPLETED] Results saved to: {final_res_path}\")\n"
         ]
         cell["outputs"] = []
         cell["execution_count"] = None
@@ -160,4 +136,4 @@ for cell in nb["cells"]:
 with open(nb_path, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=1, ensure_ascii=False)
 
-print("Notebook 02 updated successfully with robust checks and active model filtering!")
+print("Updated Notebook 02 with matrix summary table including explicit SKIPPED indicators!")
