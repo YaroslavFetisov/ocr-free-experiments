@@ -225,10 +225,16 @@ def train_full_method_with_geometry_loss(
         target_projector_keyword="visual.merger" if use_targeted_lora else None,
         strict=False
     )
-    print(f"[AUDIT] Total Params: {param_audit['total_parameters']:,}")
-    print(f"[AUDIT] Trainable Params: {param_audit['trainable_parameters']:,} ({param_audit['trainable_pct']}%)")
-    print(f"[AUDIT] Projector Trainable: {param_audit['projector_trainable']}")
-    print(f"[AUDIT] Vision Backbone Frozen: {param_audit['vision_backbone_frozen']}")
+    tot_p = param_audit.get("total_params", param_audit.get("total_parameters", 0))
+    trn_p = param_audit.get("trainable_params", param_audit.get("trainable_parameters", 0))
+    trn_pct = param_audit.get("trainable_percentage", param_audit.get("trainable_pct", 0.0))
+    proj_trn = param_audit.get("projector_is_active", param_audit.get("projector_trainable", False))
+    vis_frz = param_audit.get("vision_backbone_frozen", True)
+    print(f"[AUDIT] Total Params: {tot_p:,}")
+    print(f"[AUDIT] Trainable Params: {trn_p:,} ({trn_pct}%)")
+    print(f"[AUDIT] Projector Trainable: {proj_trn}")
+    print(f"[AUDIT] Vision Backbone Frozen: {vis_frz}")
+
 
     hidden_size = getattr(model.config, "hidden_size", 1536)
     bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size).to(device)

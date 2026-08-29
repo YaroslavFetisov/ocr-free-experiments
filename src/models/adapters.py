@@ -161,16 +161,21 @@ def verify_trainable_parameters(
 
     audit_result = {
         "total_params": total_params,
+        "total_parameters": total_params,
         "trainable_params": trainable_params,
+        "trainable_parameters": trainable_params,
         "trainable_percentage": round(trainable_pct, 4),
+        "trainable_pct": round(trainable_pct, 4),
         "target_projector_keyword": target_projector_keyword,
         "projector_params": projector_params,
         "projector_trainable_params": projector_trainable_params,
         "projector_is_active": projector_active,
+        "projector_trainable": projector_active,
         "projector_trainable_modules_count": len(projector_modules_trainable),
         "vision_backbone_frozen": len(vision_backbone_unfrozen) == 0,
         "unfrozen_vision_modules": vision_backbone_unfrozen
     }
+
 
     if strict and not projector_active and projector_params > 0:
         raise AssertionError(
