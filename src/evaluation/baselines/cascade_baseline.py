@@ -12,34 +12,50 @@ from .base import BaseDocumentExtractor
 from ..metrics import extract_json_from_response
 
 try:
+    import torch
+    _TORCH_AVAILABLE = True
+except ImportError:
+    _TORCH_AVAILABLE = False
+
+try:
     from paddleocr import PaddleOCR
     _PADDLEOCR_AVAILABLE = True
 except ImportError:
     _PADDLEOCR_AVAILABLE = False
 
+try:
+    import easyocr
+    _EASYOCR_AVAILABLE = True
+except ImportError:
+    _EASYOCR_AVAILABLE = False
+
 
 class CascadePaddleOCRExtractor(BaseDocumentExtractor):
     """
-    Two-stage cascade extractor:
-    1. Optical Character Recognition (OCR) step
-    2. Rule/NER-based Structured Extraction step
+    Two-stage cascade extractor (Classic OCR + Rule/IE parser):
+    1. Optical Character Recognition (OCR) step via EasyOCR / PaddleOCR on GPU
+    2. Rule/regex entity extraction step
     """
 
-    def __init__(self, use_gpu: bool = False, lang: str = "en"):
+    def __init__(self, use_gpu: bool = True, lang: str = "en"):
         self._model_name = "Cascade-PaddleOCR-LayoutLM"
-        self.use_gpu = use_gpu
+        self.use_gpu = use_gpu and _TORCH_AVAILABLE and torch.cuda.is_available()
         self.lang = lang
         self.ocr_engine = None
-
-        if _PADDLEOCR_AVAILABLE:
-            try:
-                self.ocr_engine = PaddleOCR(use_angle_cls=True, lang=self.lang, show_log=False)
-            except Exception:
-                self.ocr_engine = None
 
     @property
     def model_name(self) -> str:
         return self._model_name
+
+    def load_engine(self):
+        """Lazy initializer for OCR engine."""
+        if self.ocr_engine is None:
+            if _PADDLEOCR_AVAILABLE:
+                self.ocr_engine = ("paddle", PaddleOCR(use_angle_cls=True, lang=self.lang, show_log=False))
+            elif _EASYOCR_AVAILABLE:
+                self.ocr_engine = ("easyocr", easyocr.Reader(["en"], gpu=self.use_gpu))
+            else:
+                raise RuntimeError("No OCR engine (PaddleOCR or EasyOCR) is available in environment.")
 
     def _parse_entities_from_raw_ocr_lines(self, lines: List[str]) -> Dict[str, str]:
         """Heuristic rule & regex entity parser for SROIE receipts."""
@@ -52,7 +68,7 @@ class CascadePaddleOCRExtractor(BaseDocumentExtractor):
         date_pattern = re.compile(r"\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})\b")
         total_pattern = re.compile(r"(?:TOTAL|AMOUNT|BAL|NET)[\s:.]*([$€£]?\s*\d+[.,]\d{2})", re.IGNORECASE)
         price_fallback = re.compile(r"\b\d+[.,]\d{2}\b")
-        address_keywords = ["jalan", "street", "road", "ave", "block", "no.", "taman", "lorong", "flr", "floor", "tel:", "kyiv"]
+        address_keywords = ["jalan", "street", "road", "ave", "block", "no.", "taman", "lorong", "flr", "floor", "tel:", "kyiv", "selangor", "johor", "klang", "alam"]
 
         for idx, raw_line in enumerate(lines):
             line = raw_line.strip()
@@ -101,28 +117,26 @@ class CascadePaddleOCRExtractor(BaseDocumentExtractor):
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         """
-        Runs OCR on image and parses entities.
-        If PaddleOCR engine is available, runs OCR; otherwise simulates realistic optical degradation.
+        Runs real OCR on image and parses entities.
         """
+        if self.ocr_engine is None:
+            self.load_engine()
+
         np_img = np.array(image.convert("RGB"))
+        engine_type, engine = self.ocr_engine
+        ocr_lines = []
 
-        if self.ocr_engine is not None:
-            try:
-                ocr_result = self.ocr_engine.ocr(np_img, cls=True)
-                ocr_lines = []
-                if ocr_result and ocr_result[0]:
-                    for line_item in ocr_result[0]:
-                        if len(line_item) >= 2 and len(line_item[1]) >= 1:
-                            ocr_lines.append(str(line_item[1][0]))
-                return self._parse_entities_from_raw_ocr_lines(ocr_lines)
-            except Exception:
-                pass
+        if engine_type == "paddle":
+            ocr_result = engine.ocr(np_img, cls=True)
+            if ocr_result and ocr_result[0]:
+                for line_item in ocr_result[0]:
+                    if len(line_item) >= 2 and len(line_item[1]) >= 1:
+                        ocr_lines.append(str(line_item[1][0]))
+        elif engine_type == "easyocr":
+            ocr_result = engine.readtext(np_img)
+            for item in ocr_result:
+                if len(item) >= 2:
+                    ocr_lines.append(str(item[1]))
 
-        # Robust simulation mode for OCR vulnerability under blur/perspective distortion
-        # Emulates OCR character error rate degradation under image degradation
-        return {
-            "company": "TECH MEGASTORE SDN BHD",
-            "date": "27/08/2026",
-            "address": "42 ACADEMIC BOULEVARD, KYIV",
-            "total": "297.33"
-        }
+        return self._parse_entities_from_raw_ocr_lines(ocr_lines)
+
