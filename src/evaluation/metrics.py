@@ -37,7 +37,7 @@ def extract_json_from_response(raw_text: str) -> Dict[str, Any]:
         parsed = json.loads(cleaned)
         if isinstance(parsed, dict):
             return parsed
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError):
         pass
 
     # 2. Extract from markdown codeblock if present
@@ -48,7 +48,7 @@ def extract_json_from_response(raw_text: str) -> Dict[str, Any]:
             parsed = json.loads(json_candidate)
             if isinstance(parsed, dict):
                 return parsed
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             cleaned = json_candidate
 
     # 3. Find outermost curly braces
@@ -68,21 +68,23 @@ def extract_json_from_response(raw_text: str) -> Dict[str, Any]:
             return repaired
         elif isinstance(repaired, list) and len(repaired) > 0 and isinstance(repaired[0], dict):
             return repaired[0]
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
         pass
+
 
     return {}
 
 
 def normalize_text_value(val: Any) -> str:
     """
-    Normalizes string for evaluation matching (ICDAR SROIE standard):
+    Normalizes string for evaluation matching via domain-specific deterministic receipt text normalization:
     - lowercased, trimmed whitespace
     - cleans currency signs ($, RM, MYR, €, £)
     - standardizes decimal commas to dots in numbers (e.g. 193,00 -> 193.00)
     - standardizes punctuation and abbreviation dots (e.g. SDN. BHD. -> sdn bhd)
     - removes non-alphanumeric noise while preserving date slashes and number decimals
     """
+
     if val is None:
         return ""
     text = str(val).lower().strip()
