@@ -40,7 +40,7 @@ def compare_stage3_cross_modal(
     benchmark_metadata_path: str = "results/benchmark_2082/metadata.json",
     output_dir: str = "results",
     limit_per_level: Optional[int] = None,
-    simulation_mode: bool = True
+    simulation_mode: bool = False
 ) -> Dict[str, Any]:
     """
     Compares Baseline 3 (Language-only LoRA) against Stage 3 (Targeted Cross-Modal LoRA).

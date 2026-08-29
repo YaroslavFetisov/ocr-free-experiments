@@ -77,7 +77,7 @@ def train_full_method_with_geometry_loss(
 
     model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
     sroie_data_dir: Optional[str] = None,
-    output_dir: str = "results/checkpoints/qwen2_vl_full_method",
+    output_dir: str = "results/checkpoints/qwen2_vl_full_method_geoloss",
     epochs: int = 6,
     batch_size: int = 1,
     gradient_accumulation_steps: int = 4,  # Effective batch size = 4
