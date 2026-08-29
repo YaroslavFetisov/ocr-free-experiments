@@ -224,5 +224,37 @@ class TestBaselineInterfaces(unittest.TestCase):
         self.assertIn("Qwen2-VL", qwen.model_name)
 
 
+class TestNotebookAndCodeIntegrity(unittest.TestCase):
+    """
+    Automated regression guard to ensure production notebooks and scripts
+    never accidentally commit simulation_mode=True or dry_run=True.
+    """
+
+    def test_production_notebooks_do_not_enable_simulation(self):
+        import json
+        import os
+
+        notebooks_dir = os.path.join(os.path.dirname(__file__), "..", "notebooks")
+        for nb_file in os.listdir(notebooks_dir):
+            if nb_file.endswith(".ipynb"):
+                nb_path = os.path.join(notebooks_dir, nb_file)
+                with open(nb_path, "r", encoding="utf-8") as f:
+                    nb_json = json.load(f)
+                
+                for idx, cell in enumerate(nb_json.get("cells", [])):
+                    src = "".join(cell.get("source", []))
+                    self.assertNotIn(
+                        "simulation_mode=True",
+                        src.replace(" ", ""),
+                        f"Notebook {nb_file} Cell {idx} has simulation_mode=True enabled!"
+                    )
+                    self.assertNotIn(
+                        "dry_run=True",
+                        src.replace(" ", ""),
+                        f"Notebook {nb_file} Cell {idx} has dry_run=True enabled!"
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
+
