@@ -58,7 +58,7 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
             self.processor = AutoProcessor.from_pretrained(
                 self.model_name_or_path,
                 min_pixels=65536,
-                max_pixels=262144
+                max_pixels=589824
             )
             # Ensure right padding for causal generation
             if hasattr(self.processor, "tokenizer"):

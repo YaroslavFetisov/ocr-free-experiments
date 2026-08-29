@@ -160,11 +160,11 @@ def train_targeted_cross_modal_lora(
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
 
-    # 2. Setup AutoProcessor (512x512 = 262144 for ultra-fast GPU training under 4GB VRAM)
+    # 2. Setup AutoProcessor (768x768 = 589824 for unified resolution benchmark)
     processor = AutoProcessor.from_pretrained(
         model_name_or_path,
         min_pixels=65536,
-        max_pixels=262144
+        max_pixels=589824
     )
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"

@@ -57,7 +57,7 @@ class Qwen2VLTargetedLoRAExtractor(BaseDocumentExtractor):
             self.processor = AutoProcessor.from_pretrained(
                 self.model_name_or_path,
                 min_pixels=65536,
-                max_pixels=262144
+                max_pixels=589824
             )
             if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
                 self.processor.tokenizer.padding_side = "right"

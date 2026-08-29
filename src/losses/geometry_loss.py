@@ -215,35 +215,49 @@ def extract_grounding_bbox_tensor(
     grounding_bboxes_list: List[Dict[str, List[int]]],
     target_keys: Optional[List[str]] = None,
     default_bbox: Optional[List[float]] = None,
-    device: Optional[Any] = None
+    device: Optional[Any] = None,
+    multi_slot: bool = False
 ) -> Any:
     """
     Extracts and tensorizes representative 2D bounding boxes from a batch of grounding dictionaries.
-    Returns: Tensor of shape [batch_size, 4] in [0, 1000] scale.
+    If multi_slot=True, extracts a fixed multi-slot tensor [company, date, address, total] of shape [batch_size, num_keys, 4].
+    If multi_slot=False (default), extracts a single 2D bounding box tensor of shape [batch_size, 4].
     """
-    if default_bbox is None:
-        default_bbox = [50.0, 50.0, 500.0, 500.0]
+    if target_keys is None:
+        target_keys = ["company", "date", "address", "total"]
 
-    keys_to_search = target_keys or ["company", "total", "date", "address", "question", "answer"]
+    if default_bbox is None:
+        default_bbox = [0.0, 0.0, 0.0, 0.0] if multi_slot else [50.0, 50.0, 500.0, 500.0]
+
     extracted = []
 
     for item in grounding_bboxes_list:
-        found_box = None
-        if isinstance(item, dict):
-            for k in keys_to_search:
-                if k in item and isinstance(item[k], (list, tuple)) and len(item[k]) == 4:
-                    if sum(item[k]) > 0:  # Non-zero bounding box
-                        found_box = [float(v) for v in item[k]]
-                        break
-            if found_box is None and len(item) > 0:
-                first_val = next(iter(item.values()))
-                if isinstance(first_val, (list, tuple)) and len(first_val) == 4:
-                    found_box = [float(v) for v in first_val]
-
-        if found_box is None:
-            found_box = list(default_bbox)
-
-        extracted.append(found_box)
+        if multi_slot and len(target_keys) > 1:
+            sample_boxes = []
+            for k in target_keys:
+                box = list(default_bbox)
+                if isinstance(item, dict) and k in item:
+                    val = item[k]
+                    if isinstance(val, (list, tuple)) and len(val) == 4 and sum(val) > 0:
+                        box = [float(v) for v in val]
+                sample_boxes.append(box)
+            extracted.append(sample_boxes)
+        else:
+            # Single-box fallback for backwards compatibility
+            found_box = None
+            if isinstance(item, dict):
+                for k in target_keys:
+                    if k in item and isinstance(item[k], (list, tuple)) and len(item[k]) == 4:
+                        if sum(item[k]) > 0:
+                            found_box = [float(v) for v in item[k]]
+                            break
+                if found_box is None and len(item) > 0:
+                    first_val = next(iter(item.values()))
+                    if isinstance(first_val, (list, tuple)) and len(first_val) == 4:
+                        found_box = [float(v) for v in first_val]
+            if found_box is None:
+                found_box = [50.0, 50.0, 500.0, 500.0]
+            extracted.append(found_box)
 
     if _TORCH_AVAILABLE:
         return torch.tensor(extracted, dtype=torch.float32, device=device or "cpu")
@@ -256,13 +270,14 @@ class DocumentBBoxRegressionHead(nn.Module if _TORCH_AVAILABLE else object):
     
     Connects LLM decoder token hidden states / multimodal representations to 
     continuous 2D bounding box coordinates [x1, y1, x2, y2] in normalized [0, 1] range.
-    Enables full end-to-end backpropagation for Geometry-Aware Loss (L_GIoU + L1).
+    Supports multi-field regression (e.g. 4 slots for [company, date, address, total]) when num_fields > 1.
     """
 
     def __init__(
         self,
         hidden_size: int = 1536,
         intermediate_size: int = 256,
+        num_fields: int = 1,
         num_coords: int = 4
     ):
         if _TORCH_AVAILABLE:
@@ -270,11 +285,12 @@ class DocumentBBoxRegressionHead(nn.Module if _TORCH_AVAILABLE else object):
             self.mlp = nn.Sequential(
                 nn.Linear(hidden_size, intermediate_size),
                 nn.GELU(),
-                nn.Linear(intermediate_size, num_coords),
+                nn.Linear(intermediate_size, num_fields * num_coords),
                 nn.Sigmoid()  # Restricts bounding box predictions to [0, 1]
             )
         self.hidden_size = hidden_size
         self.intermediate_size = intermediate_size
+        self.num_fields = num_fields
         self.num_coords = num_coords
 
     def __call__(self, *args, **kwargs) -> Any:
@@ -287,11 +303,18 @@ class DocumentBBoxRegressionHead(nn.Module if _TORCH_AVAILABLE else object):
         Args:
             hidden_states: Tensor of shape [batch_size, hidden_size]
         Returns:
-            Tensor of shape [batch_size, 4] with coordinates in [0, 1]
+            Tensor of shape [batch_size, num_fields, 4] (or [batch_size, 4] if num_fields == 1)
         """
         if not _TORCH_AVAILABLE or not isinstance(hidden_states, torch.Tensor):
-            return [[0.05, 0.05, 0.50, 0.50]]
-        return self.mlp(hidden_states)
+            if self.num_fields == 1:
+                return [[0.05, 0.05, 0.50, 0.50]]
+            return [[[0.05, 0.05, 0.50, 0.50] for _ in range(self.num_fields)]]
+        
+        preds = self.mlp(hidden_states)
+        if self.num_fields > 1:
+            batch_size = preds.shape[0]
+            return preds.view(batch_size, self.num_fields, self.num_coords)
+        return preds
 
 
 class GeometryAwareLoss(nn.Module if _TORCH_AVAILABLE else object):
@@ -343,6 +366,7 @@ class GeometryAwareLoss(nn.Module if _TORCH_AVAILABLE else object):
     ) -> Dict[str, Any]:
         """
         Computes composite loss and returns detailed loss breakdown dict.
+        Supports both 2D [B, 4] and 3D [B, K, 4] multi-field bounding box inputs with masking.
         """
         current_lambda = self.get_warmup_factor(current_epoch)
 
@@ -362,18 +386,54 @@ class GeometryAwareLoss(nn.Module if _TORCH_AVAILABLE else object):
         norm_pred = pred_boxes / self.coord_scale if hasattr(pred_boxes, "div") else [p / self.coord_scale for p in pred_boxes]
         norm_gt = gt_boxes / self.coord_scale if hasattr(gt_boxes, "div") else [g / self.coord_scale for g in gt_boxes]
 
-        # 2. Compute Generalized IoU Loss
+        # 2. Multi-field masked handling if 3D tensor [batch_size, num_fields, 4]
+        if _TORCH_AVAILABLE and isinstance(norm_gt, torch.Tensor) and norm_gt.dim() == 3:
+            p_flat = norm_pred.reshape(-1, 4)
+            g_flat = norm_gt.reshape(-1, 4)
+            valid_mask = (g_flat.sum(dim=-1) > 0)
+
+            if valid_mask.sum() == 0:
+                return {
+                    "loss": nll_loss,
+                    "nll_loss": nll_loss.item() if hasattr(nll_loss, "item") else float(nll_loss),
+                    "geo_loss": 0.0,
+                    "giou_loss": 0.0,
+                    "l1_loss": 0.0,
+                    "topo_loss": 0.0,
+                    "lambda_weight": current_lambda
+                }
+
+            p_valid = p_flat[valid_mask]
+            g_valid = g_flat[valid_mask]
+
+            l_giou = giou_loss(p_valid, g_valid)
+            l_l1 = bbox_l1_loss(p_valid, g_valid, smooth=self.use_smooth_l1)
+            l_topo = 0.0
+            if self.use_topological_loss and p_valid.shape[0] > 1:
+                l_topo = topological_order_penalty(p_valid, g_valid)
+
+            l_geo = l_giou + (self.mu_l1 * l_l1)
+            if self.use_topological_loss and isinstance(l_topo, torch.Tensor):
+                l_geo = l_geo + (self.topo_weight * l_topo)
+            total_loss = nll_loss + (current_lambda * l_geo)
+
+            return {
+                "loss": total_loss,
+                "nll_loss": nll_loss.item() if hasattr(nll_loss, "item") else float(nll_loss),
+                "geo_loss": l_geo.item() if hasattr(l_geo, "item") else float(l_geo),
+                "giou_loss": l_giou.item() if hasattr(l_giou, "item") else float(l_giou),
+                "l1_loss": l_l1.item() if hasattr(l_l1, "item") else float(l_l1),
+                "topo_loss": l_topo.item() if hasattr(l_topo, "item") else float(l_topo),
+                "lambda_weight": current_lambda
+            }
+
+        # 3. Standard 2D handling [batch_size, 4]
         l_giou = giou_loss(norm_pred, norm_gt)
-
-        # 3. Compute L1 / Smooth L1 Coordinate Regression Loss
         l_l1 = bbox_l1_loss(norm_pred, norm_gt, smooth=self.use_smooth_l1)
-
-        # 4. Optional Topological Order Penalty
         l_topo = 0.0
         if self.use_topological_loss:
             l_topo = topological_order_penalty(norm_pred, norm_gt)
 
-        # 5. Composite Geometry Loss: L_geo = L_GIoU + mu * L_L1 + topo_weight * L_topo
         if _TORCH_AVAILABLE and isinstance(l_giou, torch.Tensor):
             l_geo = l_giou + (self.mu_l1 * l_l1)
             if self.use_topological_loss and isinstance(l_topo, torch.Tensor):

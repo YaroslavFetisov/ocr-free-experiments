@@ -165,11 +165,11 @@ def train_full_method_with_geometry_loss(
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
 
-    # 2. Setup AutoProcessor (512x512 = 262144 for ultra-fast GPU training under 4GB VRAM)
+    # 2. Setup AutoProcessor (768x768 = 589824 for unified resolution benchmark)
     processor = AutoProcessor.from_pretrained(
         model_name_or_path,
         min_pixels=65536,
-        max_pixels=262144
+        max_pixels=589824
     )
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"
@@ -235,21 +235,25 @@ def train_full_method_with_geometry_loss(
     print(f"[AUDIT] Projector Trainable: {proj_trn}")
     print(f"[AUDIT] Vision Backbone Frozen: {vis_frz}")
 
-
     hidden_size = getattr(model.config, "hidden_size", 1536)
-    bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size).to(device)
+    bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size, num_fields=4).to(device)
 
+    # 6. Setup 8-bit Paged Optimizer with Differential Learning Rate and Scheduler
+    peft_params = list(filter(lambda p: p.requires_grad, peft_model.parameters()))
+    head_params = list(filter(lambda p: p.requires_grad, bbox_head.parameters()))
+    head_lr = min(learning_rate * 0.25, 5e-5)
+    param_groups = [
+        {"params": peft_params, "lr": learning_rate, "weight_decay": 0.01},
+        {"params": head_params, "lr": head_lr, "weight_decay": 0.01}
+    ]
+    print(f"[OPTIMIZER] LoRA LR: {learning_rate}, BBox Head LR: {head_lr}")
 
-
-    # 6. Setup 8-bit Paged Optimizer and Scheduler
-    trainable_params = list(filter(lambda p: p.requires_grad, peft_model.parameters())) + list(bbox_head.parameters())
     try:
         import bitsandbytes as bnb
-        optimizer = bnb.optim.PagedAdamW8bit(trainable_params, lr=learning_rate, weight_decay=0.01)
+        optimizer = bnb.optim.PagedAdamW8bit(param_groups)
     except Exception as e:
         print(f"[WARNING] bitsandbytes PagedAdamW8bit unavailable ({e}). Falling back to standard torch.optim.AdamW.")
-        optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate, weight_decay=0.01)
-
+        optimizer = torch.optim.AdamW(param_groups)
 
     total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
     warmup_steps = int(total_steps * 0.05)
@@ -258,7 +262,6 @@ def train_full_method_with_geometry_loss(
         num_warmup_steps=warmup_steps,
         num_training_steps=total_steps
     )
-
 
     # 7. Training Loop
     peft_model.train()
@@ -304,7 +307,9 @@ def train_full_method_with_geometry_loss(
 
             gt_boxes = extract_grounding_bbox_tensor(
                 batch.get("grounding_bboxes", []),
-                device=device
+                target_keys=["company", "date", "address", "total"],
+                device=device,
+                multi_slot=True
             )
 
             loss_dict = loss_module(

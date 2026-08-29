@@ -24,7 +24,7 @@ samples = sp.parse_from_huggingface("train")
 processor = AutoProcessor.from_pretrained(
     "Qwen/Qwen2-VL-2B-Instruct",
     min_pixels=65536,
-    max_pixels=262144
+    max_pixels=589824
 )
 dataset = MultimodalDocumentDataset(samples)
 collator = DocumentDataCollator(processor=processor)
