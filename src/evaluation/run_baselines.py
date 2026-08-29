@@ -153,8 +153,10 @@ def run_baseline_benchmark(
     saved_file = evaluator.save_report(full_baseline_results, filename="baseline_metrics.json")
     print(f"\n[DONE] Baseline metrics saved to: {saved_file}")
 
-    # Print summary table
+    # Print summary tables
     print("\n" + "="*80)
+    print("SUMMARY 1: ENTITY F1-SCORE ACROSS DEGRADATION LEVELS (L0 - L5)")
+    print("="*80)
     print(f"{'Model':<30} | {'L0 F1':<7} | {'L1 F1':<7} | {'L2 F1':<7} | {'L3 F1':<7} | {'L4 F1':<7} | {'L5 F1':<7} | {'Mean RDI (%)':<10}")
     print("-" * 80)
     for mk, mdata in full_baseline_results["models"].items():
@@ -168,7 +170,26 @@ def run_baseline_benchmark(
         l4 = by_lvl.get("L4", {}).get("entity_f1", 0.0) * 100
         l5 = by_lvl.get("L5", {}).get("entity_f1", 0.0) * 100
         print(f"{name:<30} | {l0:6.1f}% | {l1:6.1f}% | {l2:6.1f}% | {l3:6.1f}% | {l4:6.1f}% | {l5:6.1f}% | {rdi_mean:8.1f}%")
+    print("="*80)
+
+    print("\n" + "="*80)
+    print("SUMMARY 2: AVERAGE NORMALIZED LEVENSHTEIN SIMILARITY (ANLS) (L0 - L5)")
+    print("="*80)
+    print(f"{'Model':<30} | {'L0 ANLS':<8} | {'L1 ANLS':<8} | {'L2 ANLS':<8} | {'L3 ANLS':<8} | {'L4 ANLS':<8} | {'L5 ANLS':<8} | {'Mean ANLS':<9}")
+    print("-" * 80)
+    for mk, mdata in full_baseline_results["models"].items():
+        name = mdata["model_name"]
+        by_lvl = mdata["report"]["metrics_by_degradation_level"]
+        l0_a = by_lvl.get("L0", {}).get("anls", 0.0) * 100
+        l1_a = by_lvl.get("L1", {}).get("anls", 0.0) * 100
+        l2_a = by_lvl.get("L2", {}).get("anls", 0.0) * 100
+        l3_a = by_lvl.get("L3", {}).get("anls", 0.0) * 100
+        l4_a = by_lvl.get("L4", {}).get("anls", 0.0) * 100
+        l5_a = by_lvl.get("L5", {}).get("anls", 0.0) * 100
+        mean_a = (l0_a + l1_a + l2_a + l3_a + l4_a + l5_a) / 6.0
+        print(f"{name:<30} | {l0_a:7.1f}% | {l1_a:7.1f}% | {l2_a:7.1f}% | {l3_a:7.1f}% | {l4_a:7.1f}% | {l5_a:7.1f}% | {mean_a:7.1f}%")
     print("="*80 + "\n")
+
 
     return full_baseline_results
 
