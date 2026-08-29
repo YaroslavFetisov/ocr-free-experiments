@@ -75,12 +75,26 @@ def extract_json_from_response(raw_text: str) -> Dict[str, Any]:
 
 
 def normalize_text_value(val: Any) -> str:
-    """Normalizes string for soft matching (lowercased, stripped, normalized whitespace)."""
+    """
+    Normalizes string for evaluation matching:
+    - lowercased, trimmed whitespace
+    - cleans currency signs ($, RM, MYR)
+    - standardizes decimal commas to dots in numbers (e.g. 193,00 -> 193.00)
+    - strips trailing and leading punctuation
+    """
     if val is None:
         return ""
     text = str(val).lower().strip()
+    # Strip currency identifiers
+    text = re.sub(r"^(?:rm|myr|\$|€|£)\s*", "", text)
+    text = re.sub(r"\s*(?:rm|myr|\$|€|£)$", "", text)
+    # Standardize decimal separator if purely numerical e.g. 193,00 -> 193.00
+    if re.match(r"^\d+,\d{1,2}$", text):
+        text = text.replace(",", ".")
+    # Standardize whitespace
     text = re.sub(r"\s+", " ", text)
-    return text
+    return text.strip(" .,;:")
+
 
 
 def calculate_entity_f1(
