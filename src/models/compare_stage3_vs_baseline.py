@@ -48,25 +48,14 @@ def compare_stage3_cross_modal(
     os.makedirs(output_dir, exist_ok=True)
 
     if not os.path.exists(benchmark_metadata_path):
-        # Fallback: create minimal test benchmark metadata
-        metadata = []
-        levels = ["L0", "L1", "L2", "L3", "L4", "L5"]
-        for lvl in levels:
-            for i in range(10):
-                metadata.append({
-                    "id": f"sample_{lvl}_{i}",
-                    "image_path": f"results/benchmark_2082/images/sample_{lvl}_{i}.jpg",
-                    "degradation_level": lvl,
-                    "target_json": {
-                        "company": f"COMPANY {i}",
-                        "date": "28/08/2026",
-                        "address": f"{i} MAIN STREET, KYIV",
-                        "total": f"{10.0 + i:.2f}"
-                    }
-                })
-    else:
-        with open(benchmark_metadata_path, "r", encoding="utf-8") as f:
-            metadata = json.load(f)
+        raise FileNotFoundError(
+            f"Benchmark metadata not found at: {benchmark_metadata_path}. "
+            f"Please run benchmark generator (Stage 1) first!"
+        )
+
+    with open(benchmark_metadata_path, "r", encoding="utf-8") as f:
+        metadata = json.load(f)
+
 
     if limit_per_level is not None:
         filtered = []

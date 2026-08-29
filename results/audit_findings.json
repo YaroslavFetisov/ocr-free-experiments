@@ -1,0 +1,604 @@
+{
+  "except_blocks": [
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 149,
+      "code": "except Exception:",
+      "context": "except Exception:\n            raise RuntimeError(\"Could not load nielsr/funsd from Hugging Face Hub.\")\n\n        tag_names = [\"O\", \"B-HEADER\", \"I-HEADER\", \"B-QUESTION\", \"I-QUESTION\", \"B-ANSWER\", \"I-ANSWER\"]\n\n        samples: List[DocumentSample] = []"
+    },
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 250,
+      "code": "except Exception:",
+      "context": "except Exception:\n                continue\n\n            sample = self.parse_sample_from_dict(\n                sample_id=base_name,\n                image=image,"
+    },
+    {
+      "file": "src/data/generate_benchmark.py",
+      "line": 44,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n            raise RuntimeError(\n                f\"Failed to load real SROIE test dataset from Hugging Face Hub: {e}. \"\n                f\"Ensure internet connectivity or provide a valid local path to --sroie_test_dir.\"\n            ) from e"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 172,
+      "code": "except Exception:",
+      "context": "except Exception:\n                continue\n\n        if hf_data is None:\n            raise RuntimeError(\n                f\"Could not automatically load SROIE from Hugging Face candidates. \""
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 367,
+      "code": "except Exception:",
+      "context": "except Exception:\n                continue\n\n            # Read entity keys\n            kv_dict: Dict[str, Any] = {}\n            if os.path.exists(key_dir):"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 383,
+      "code": "except Exception:",
+      "context": "except Exception:\n                            for line in f:\n                                if \":\" in line:\n                                    k, v = line.split(\":\", 1)\n                                    kv_dict[k.strip()] = v.strip()"
+    },
+    {
+      "file": "src/data/wildreceipt_parser.py",
+      "line": 108,
+      "code": "except Exception:",
+      "context": "except Exception:\n                    continue\n\n                file_name = data.get(\"file_name\", f\"sample_{idx}.jpg\")\n                img_path = os.path.join(img_dir, file_name)\n                if not os.path.exists(img_path):"
+    },
+    {
+      "file": "src/data/wildreceipt_parser.py",
+      "line": 118,
+      "code": "except Exception:",
+      "context": "except Exception:\n                    continue\n\n                annotations = data.get(\"annotations\", [])\n                sample = self.parse_sample_from_dict(\n                    sample_id=os.path.splitext(file_name)[0],"
+    },
+    {
+      "file": "src/evaluation/metrics.py",
+      "line": 40,
+      "code": "except Exception:",
+      "context": "except Exception:\n        pass\n\n    # 2. Extract from markdown codeblock if present\n    code_block_match = re.search(r\"```(?:json)?\\s*(\\{.*?\\})\\s*```\", cleaned, re.DOTALL)\n    if code_block_match:"
+    },
+    {
+      "file": "src/evaluation/metrics.py",
+      "line": 51,
+      "code": "except Exception:",
+      "context": "except Exception:\n            cleaned = json_candidate\n\n    # 3. Find outermost curly braces\n    first_brace = cleaned.find(\"{\")\n    last_brace = cleaned.rfind(\"}\")"
+    },
+    {
+      "file": "src/evaluation/metrics.py",
+      "line": 71,
+      "code": "except Exception:",
+      "context": "except Exception:\n        pass\n\n    return {}"
+    },
+    {
+      "file": "src/evaluation/metrics.py",
+      "line": 247,
+      "code": "except Exception:",
+      "context": "except Exception:\n            pass\n\n    # Fallback structural matching when ZSS distance algorithm is unavailable\n    pred_keys = set(pred_json.keys()) if isinstance(pred_json, dict) else set()\n    gt_keys = set(gt_json.keys()) if isinstance(gt_json, dict) else set()"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 140,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n                    print(f\"Error predicting sample {item['id']}: {e}\")\n                    pred_json = {}\n\n            predictions.append({\n                \"id\": item[\"id\"],"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_baseline.py",
+      "line": 103,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n                raise RuntimeError(f\"Failed to load Qwen2-VL baseline model: {e}\") from e\n\n        default_prompt = (\n            \"You are an expert OCR-free Document AI engine. Analyze the provided document image and \"\n            \"extract the structured information strictly as a valid JSON object containing the keys: \""
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_full_method_extractor.py",
+      "line": 93,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n                raise RuntimeError(f\"Failed to load Qwen2-VL GeoLoss model: {e}\") from e\n\n        default_prompt = (\n            \"You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: \"\n            '[\"company\", \"date\", \"address\", \"total\"].'"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_full_method_extractor.py",
+      "line": 186,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n                raise RuntimeError(f\"Failed to load Qwen2-VL Full Method model: {e}\") from e\n\n\n        default_prompt = (\n            \"You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: \""
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_targeted_extractor.py",
+      "line": 101,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n                raise RuntimeError(f\"Failed to load Qwen2-VL targeted model: {e}\") from e\n\n        default_prompt = (\n            \"You are an expert OCR-free Document AI engine. Analyze the provided document image and \"\n            \"extract the structured information strictly as a valid JSON object containing the keys: \""
+    },
+    {
+      "file": "src/models/adapters.py",
+      "line": 235,
+      "code": "except Exception:",
+      "context": "except Exception:\n        pass\n\n    peft_model = get_peft_model(model, lora_config)\n    try:\n        peft_model.print_trainable_parameters()"
+    },
+    {
+      "file": "src/models/adapters.py",
+      "line": 241,
+      "code": "except Exception:",
+      "context": "except Exception:\n        pass\n    return peft_model"
+    },
+    {
+      "file": "src/models/compare_stage3_vs_baseline.py",
+      "line": 132,
+      "code": "except Exception:",
+      "context": "except Exception:\n                    pred_json = {}\n\n            predictions.append({\n                \"id\": item[\"id\"],\n                \"degradation_level\": level,"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 95,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n            raise RuntimeError(\n                f\"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. \"\n                f\"Ensure internet connectivity or provide a valid local path to --sroie_data_dir.\"\n            ) from e"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 160,
+      "code": "except Exception:",
+      "context": "except Exception:\n        optimizer = torch.optim.AdamW(\n            filter(lambda p: p.requires_grad, peft_model.parameters()),\n            lr=learning_rate,\n            weight_decay=0.01\n        )"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 162,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n            raise RuntimeError(\n                f\"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. \"\n                f\"Ensure internet connectivity or provide a valid local path to --sroie_data_dir.\"\n            ) from e"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 243,
+      "code": "except Exception:",
+      "context": "except Exception:\n        optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate, weight_decay=0.01)\n\n    total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs\n    warmup_steps = int(total_steps * 0.05)\n    scheduler = get_cosine_schedule_with_warmup("
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 157,
+      "code": "except Exception as e:",
+      "context": "except Exception as e:\n            raise RuntimeError(\n                f\"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. \"\n                f\"Ensure internet connectivity or provide a valid local path to --sroie_data_dir.\"\n            ) from e"
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 224,
+      "code": "except Exception:",
+      "context": "except Exception:\n        optimizer = torch.optim.AdamW(\n            filter(lambda p: p.requires_grad, peft_model.parameters()),\n            lr=learning_rate,\n            weight_decay=0.01\n        )"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 28,
+      "code": "# 1. except Exception",
+      "context": "# 1. except Exception\n            if \"except Exception\" in line or \"except:\" in line:\n                context = \"\".join(lines[idx:min(len(lines), idx+6)]).strip()\n                findings_1.append({\n                    \"file\": filepath,\n                    \"line\": lineno,"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 29,
+      "code": "if \"except Exception\" in line or \"except:\" in line:",
+      "context": "if \"except Exception\" in line or \"except:\" in line:\n                context = \"\".join(lines[idx:min(len(lines), idx+6)]).strip()\n                findings_1.append({\n                    \"file\": filepath,\n                    \"line\": lineno,\n                    \"code\": line.strip(),"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 70,
+      "code": "print(f\"\\n[QUERY 1] Found {len(findings_1)} 'except Exception / except:' blocks.\")",
+      "context": "print(f\"\\n[QUERY 1] Found {len(findings_1)} 'except Exception / except:' blocks.\")\nfor idx, f in enumerate(findings_1):\n    print(f\"\\n--- [1.{idx+1}] {f['file']}:{f['line']} ---\")\n    print(f\"Context:\\n{f['context']}\")\n\nprint(f\"\\n[QUERY 2] Found {len(findings_2)} Hardcoded placeholder terms.\")"
+    }
+  ],
+  "hardcoded_terms": [
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 27,
+      "term": "TECH MEGASTORE",
+      "code": "draw.text((80, 90), \"STORE: TECH MEGASTORE SDN BHD\", fill=(20, 20, 20))"
+    },
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 27,
+      "term": "SDN BHD",
+      "code": "draw.text((80, 90), \"STORE: TECH MEGASTORE SDN BHD\", fill=(20, 20, 20))"
+    },
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 28,
+      "term": "ACADEMIC BOULEVARD",
+      "code": "draw.text((80, 120), \"ADDRESS: 42 ACADEMIC BOULEVARD, KYIV\", fill=(40, 40, 40))"
+    },
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 70,
+      "term": "TECH MEGASTORE",
+      "code": "\"company\": \"TECH MEGASTORE SDN BHD\","
+    },
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 70,
+      "term": "SDN BHD",
+      "code": "\"company\": \"TECH MEGASTORE SDN BHD\","
+    },
+    {
+      "file": "src/augmentations/visualize_degradations.py",
+      "line": 71,
+      "term": "ACADEMIC BOULEVARD",
+      "code": "\"address\": \"42 ACADEMIC BOULEVARD, KYIV\","
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 39,
+      "term": "TECH MEGASTORE",
+      "code": "suspicious_terms = [\"TECH MEGASTORE\", \"GARDENIA\", \"OJC MARKETING\", \"ACADEMIC BOULEVARD\", \"SDN BHD\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 39,
+      "term": "GARDENIA",
+      "code": "suspicious_terms = [\"TECH MEGASTORE\", \"GARDENIA\", \"OJC MARKETING\", \"ACADEMIC BOULEVARD\", \"SDN BHD\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 39,
+      "term": "OJC MARKETING",
+      "code": "suspicious_terms = [\"TECH MEGASTORE\", \"GARDENIA\", \"OJC MARKETING\", \"ACADEMIC BOULEVARD\", \"SDN BHD\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 39,
+      "term": "ACADEMIC BOULEVARD",
+      "code": "suspicious_terms = [\"TECH MEGASTORE\", \"GARDENIA\", \"OJC MARKETING\", \"ACADEMIC BOULEVARD\", \"SDN BHD\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 39,
+      "term": "SDN BHD",
+      "code": "suspicious_terms = [\"TECH MEGASTORE\", \"GARDENIA\", \"OJC MARKETING\", \"ACADEMIC BOULEVARD\", \"SDN BHD\"]"
+    }
+  ],
+  "simulation_flags": [
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 30,
+      "flag": "simulation_mode",
+      "code": "simulation_mode: bool = False"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 72,
+      "flag": "simulation_mode",
+      "code": "\"evaluation_mode\": \"pre_gpu_verification_placeholder\" if simulation_mode else \"physical_gpu_inference\","
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 72,
+      "flag": "placeholder",
+      "code": "\"evaluation_mode\": \"pre_gpu_verification_placeholder\" if simulation_mode else \"physical_gpu_inference\","
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 73,
+      "flag": "simulation_mode",
+      "code": "\"is_simulated\": simulation_mode,"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 74,
+      "flag": "simulation_mode",
+      "code": "\"note\": \"Placeholder metrics generated for smoke testing and visualization verification prior to full GPU inference execution in Stage 5.\" if simulation_mode else \"Physical neural network inference on GPU.\","
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 103,
+      "flag": "simulation_mode",
+      "code": "if simulation_mode:"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 215,
+      "flag": "simulation_mode",
+      "code": "simulation_mode=args.simulate"
+    },
+    {
+      "file": "src/models/compare_stage3_vs_baseline.py",
+      "line": 43,
+      "flag": "simulation_mode",
+      "code": "simulation_mode: bool = True"
+    },
+    {
+      "file": "src/models/compare_stage3_vs_baseline.py",
+      "line": 118,
+      "flag": "simulation_mode",
+      "code": "if simulation_mode or not os.path.exists(img_path):"
+    },
+    {
+      "file": "src/models/compare_stage3_vs_baseline.py",
+      "line": 225,
+      "flag": "simulation_mode",
+      "code": "simulation_mode=args.simulate"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 57,
+      "flag": "dry_run",
+      "code": "dry_run: bool = False,"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 64,
+      "flag": "dry_run",
+      "code": "if dry_run:"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 76,
+      "flag": "dry_run",
+      "code": "\"status\": \"dry_run_completed\""
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 120,
+      "flag": "dry_run",
+      "code": "if dry_run:"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 247,
+      "flag": "dry_run",
+      "code": "parser.add_argument(\"--dry_run\", action=\"store_true\", help=\"Run dry run verification\")"
+    },
+    {
+      "file": "src/models/train_baseline_lora.py",
+      "line": 258,
+      "flag": "dry_run",
+      "code": "dry_run=args.dry_run"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 94,
+      "flag": "dry_run",
+      "code": "dry_run: bool = False,"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 112,
+      "flag": "dry_run",
+      "code": "if not _TORCH_AVAILABLE or dry_run:"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 385,
+      "flag": "dry_run",
+      "code": "parser.add_argument(\"--dry_run\", action=\"store_true\")"
+    },
+    {
+      "file": "src/models/train_full_method.py",
+      "line": 399,
+      "flag": "dry_run",
+      "code": "dry_run=args.dry_run"
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 78,
+      "flag": "dry_run",
+      "code": "dry_run: bool = False,"
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 87,
+      "flag": "dry_run",
+      "code": "if not _TORCH_AVAILABLE or dry_run:"
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 340,
+      "flag": "dry_run",
+      "code": "parser.add_argument(\"--dry_run\", action=\"store_true\", help=\"Run dry run parameter verification\")"
+    },
+    {
+      "file": "src/models/train_targeted_lora.py",
+      "line": 351,
+      "flag": "dry_run",
+      "code": "dry_run=args.dry_run"
+    },
+    {
+      "file": "src/tools/fix_nb01.py",
+      "line": 18,
+      "flag": "simulation_mode",
+      "code": "\"    simulation_mode=False\\n\","
+    },
+    {
+      "file": "src/tools/fix_nb01.py",
+      "line": 29,
+      "flag": "simulation_mode",
+      "code": "print(\"Successfully updated Notebook 01 with simulation_mode=False!\")"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 50,
+      "flag": "simulation_mode",
+      "code": "flags = [\"simulation_mode\", \"dry_run\", \"is_mock\", \"placeholder\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 50,
+      "flag": "dry_run",
+      "code": "flags = [\"simulation_mode\", \"dry_run\", \"is_mock\", \"placeholder\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 50,
+      "flag": "is_mock",
+      "code": "flags = [\"simulation_mode\", \"dry_run\", \"is_mock\", \"placeholder\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 50,
+      "flag": "placeholder",
+      "code": "flags = [\"simulation_mode\", \"dry_run\", \"is_mock\", \"placeholder\"]"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 75,
+      "flag": "placeholder",
+      "code": "print(f\"\\n[QUERY 2] Found {len(findings_2)} Hardcoded placeholder terms.\")"
+    }
+  ],
+  "path_exists_checks": [
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 222,
+      "code": "if not os.path.exists(split_dir):",
+      "context": "if not os.path.exists(split_dir):\n            raise FileNotFoundError(f\"Local FUNSD directory not found: {split_dir}\")\n\n        img_dir = os.path.join(split_dir, \"images\")\n        ann_dir = os.path.join(split_dir, \"annotations\")"
+    },
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 228,
+      "code": "if not os.path.exists(img_dir) or not os.path.exists(ann_dir):",
+      "context": "if not os.path.exists(img_dir) or not os.path.exists(ann_dir):\n            raise ValueError(f\"FUNSD directory must contain 'images' and 'annotations': {split_dir}\")\n\n        json_files = [f for f in os.listdir(ann_dir) if f.endswith(\".json\")]\n        json_files.sort()"
+    },
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 239,
+      "code": "if not os.path.exists(img_path):",
+      "context": "if not os.path.exists(img_path):\n                img_path = os.path.join(img_dir, f\"{base_name}.jpg\")\n\n            if not os.path.exists(img_path):\n                continue"
+    },
+    {
+      "file": "src/data/funsd_parser.py",
+      "line": 242,
+      "code": "if not os.path.exists(img_path):",
+      "context": "if not os.path.exists(img_path):\n                continue\n\n            try:\n                image = Image.open(img_path).convert(\"RGB\")"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 136,
+      "code": "if not os.path.exists(img_path):",
+      "context": "if not os.path.exists(img_path):\n            # Scale high-res scans down to max 1024px to conserve disk and PCIe transfer time\n            if max(img.size) > 1024:\n                scale = 1024.0 / max(img.size)\n                img_to_save = img.resize("
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 346,
+      "code": "if not os.path.exists(split_dir):",
+      "context": "if not os.path.exists(split_dir):\n            raise FileNotFoundError(f\"Local SROIE directory not found: {split_dir}\")\n\n        img_dir = os.path.join(split_dir, \"images\") if os.path.exists(os.path.join(split_dir, \"images\")) else os.path.join(split_dir, \"img\")\n        if not os.path.exists(img_dir):"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 349,
+      "code": "img_dir = os.path.join(split_dir, \"images\") if os.path.exists(os.path.join(split_dir, \"images\")) else os.path.join(split_dir, \"img\")",
+      "context": "img_dir = os.path.join(split_dir, \"images\") if os.path.exists(os.path.join(split_dir, \"images\")) else os.path.join(split_dir, \"img\")\n        if not os.path.exists(img_dir):\n            img_dir = split_dir\n\n        key_dir = os.path.join(split_dir, \"key\") if os.path.exists(os.path.join(split_dir, \"key\")) else os.path.join(split_dir, \"entities\")"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 350,
+      "code": "if not os.path.exists(img_dir):",
+      "context": "if not os.path.exists(img_dir):\n            img_dir = split_dir\n\n        key_dir = os.path.join(split_dir, \"key\") if os.path.exists(os.path.join(split_dir, \"key\")) else os.path.join(split_dir, \"entities\")\n        box_dir = os.path.join(split_dir, \"box\") if os.path.exists(os.path.join(split_dir, \"box\")) else os.path.join(split_dir, \"ocr\")"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 353,
+      "code": "key_dir = os.path.join(split_dir, \"key\") if os.path.exists(os.path.join(split_dir, \"key\")) else os.path.join(split_dir, \"entities\")",
+      "context": "key_dir = os.path.join(split_dir, \"key\") if os.path.exists(os.path.join(split_dir, \"key\")) else os.path.join(split_dir, \"entities\")\n        box_dir = os.path.join(split_dir, \"box\") if os.path.exists(os.path.join(split_dir, \"box\")) else os.path.join(split_dir, \"ocr\")\n\n        image_files = [f for f in os.listdir(img_dir) if f.lower().endswith((\".jpg\", \".jpeg\", \".png\"))]\n        image_files.sort()"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 354,
+      "code": "box_dir = os.path.join(split_dir, \"box\") if os.path.exists(os.path.join(split_dir, \"box\")) else os.path.join(split_dir, \"ocr\")",
+      "context": "box_dir = os.path.join(split_dir, \"box\") if os.path.exists(os.path.join(split_dir, \"box\")) else os.path.join(split_dir, \"ocr\")\n\n        image_files = [f for f in os.listdir(img_dir) if f.lower().endswith((\".jpg\", \".jpeg\", \".png\"))]\n        image_files.sort()"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 372,
+      "code": "if os.path.exists(key_dir):",
+      "context": "if os.path.exists(key_dir):\n                json_key_path = os.path.join(key_dir, f\"{base_name}.json\")\n                txt_key_path = os.path.join(key_dir, f\"{base_name}.txt\")\n\n                if os.path.exists(json_key_path):"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 376,
+      "code": "if os.path.exists(json_key_path):",
+      "context": "if os.path.exists(json_key_path):\n                    with open(json_key_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:\n                        kv_dict = json.load(f)\n                elif os.path.exists(txt_key_path):\n                    with open(txt_key_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 379,
+      "code": "elif os.path.exists(txt_key_path):",
+      "context": "elif os.path.exists(txt_key_path):\n                    with open(txt_key_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:\n                        try:\n                            kv_dict = json.load(f)\n                        except Exception:"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 391,
+      "code": "if os.path.exists(box_dir):",
+      "context": "if os.path.exists(box_dir):\n                box_path = os.path.join(box_dir, f\"{base_name}.txt\")\n                if os.path.exists(box_path):\n                    with open(box_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:\n                        for line in f:"
+    },
+    {
+      "file": "src/data/sroie_parser.py",
+      "line": 393,
+      "code": "if os.path.exists(box_path):",
+      "context": "if os.path.exists(box_path):\n                    with open(box_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:\n                        for line in f:\n                            parts = line.strip().split(\",\")\n                            if len(parts) >= 9:"
+    },
+    {
+      "file": "src/data/wildreceipt_parser.py",
+      "line": 94,
+      "code": "if not os.path.exists(jsonl_path):",
+      "context": "if not os.path.exists(jsonl_path):\n            raise FileNotFoundError(f\"WildReceipt JSONL file not found: {jsonl_path}\")\n\n        samples: List[DocumentSample] = []\n        with open(jsonl_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:"
+    },
+    {
+      "file": "src/data/wildreceipt_parser.py",
+      "line": 113,
+      "code": "if not os.path.exists(img_path):",
+      "context": "if not os.path.exists(img_path):\n                    continue\n\n                try:\n                    image = Image.open(img_path).convert(\"RGB\")"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 35,
+      "code": "if not os.path.exists(benchmark_metadata_path):",
+      "context": "if not os.path.exists(benchmark_metadata_path):\n        raise FileNotFoundError(f\"Benchmark metadata file not found at: {benchmark_metadata_path}\")\n\n    with open(benchmark_metadata_path, \"r\", encoding=\"utf-8\") as f:\n        metadata = json.load(f)"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 94,
+      "code": "if not os.path.exists(img_path):",
+      "context": "if not os.path.exists(img_path):\n                img_name = os.path.basename(img_path)\n                alt_path = os.path.join(\"results/benchmark_2082/images\", img_name)\n                if os.path.exists(alt_path):\n                    img_path = alt_path"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 97,
+      "code": "if os.path.exists(alt_path):",
+      "context": "if os.path.exists(alt_path):\n                    img_path = alt_path\n\n            gt_json = item.get(\"target_json\", {})\n            level = item.get(\"degradation_level\", \"L0\")"
+    },
+    {
+      "file": "src/evaluation/run_baselines.py",
+      "line": 135,
+      "code": "if os.path.exists(img_path):",
+      "context": "if os.path.exists(img_path):\n                        img = Image.open(img_path).convert(\"RGB\")\n                        pred_json = extractor.predict(img)\n                    else:\n                        pred_json = {}"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_baseline.py",
+      "line": 86,
+      "code": "if not os.path.exists(self.adapter_path):",
+      "context": "if not os.path.exists(self.adapter_path):\n                    raise FileNotFoundError(\n                        f\"Adapter weights not found at '{self.adapter_path}'. \"\n                        f\"Please run baseline training (Stage 2 / Notebook 01) first!\"\n                    )"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_full_method_extractor.py",
+      "line": 80,
+      "code": "if not os.path.exists(self.adapter_path):",
+      "context": "if not os.path.exists(self.adapter_path):\n                    raise FileNotFoundError(\n                        f\"Ablation B (GeoLoss) adapter weights not found at '{self.adapter_path}'. \"\n                        f\"Please run Ablation B training (python src/models/train_full_method.py --output_dir results/checkpoints/qwen2_vl_ablation_b_geoloss) first!\"\n                    )"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_full_method_extractor.py",
+      "line": 173,
+      "code": "if not os.path.exists(self.adapter_path):",
+      "context": "if not os.path.exists(self.adapter_path):\n                    raise FileNotFoundError(\n                        f\"Proposed Full Method adapter weights not found at '{self.adapter_path}'. \"\n                        f\"Please run full method training (Stage 5 / Notebook 02) first!\"\n                    )"
+    },
+    {
+      "file": "src/evaluation/baselines/qwen2_vl_targeted_extractor.py",
+      "line": 84,
+      "code": "if not os.path.exists(self.adapter_path):",
+      "context": "if not os.path.exists(self.adapter_path):\n                    raise FileNotFoundError(\n                        f\"Targeted LoRA adapter weights not found at '{self.adapter_path}'. \"\n                        f\"Please run cross-modal training (Stage 3 / python src/models/train_targeted_lora.py) first!\"\n                    )"
+    },
+    {
+      "file": "src/models/compare_stage3_vs_baseline.py",
+      "line": 50,
+      "code": "if not os.path.exists(benchmark_metadata_path):",
+      "context": "if not os.path.exists(benchmark_metadata_path):\n        # Fallback: create minimal test benchmark metadata\n        metadata = []\n        levels = [\"L0\", \"L1\", \"L2\", \"L3\", \"L4\", \"L5\"]\n        for lvl in levels:"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 60,
+      "code": "# 4. if os.path.exists without raise/else",
+      "context": "# 4. if os.path.exists without raise/else\n            if \"if os.path.exists\" in line or \"if not os.path.exists\" in line:\n                context = \"\".join(lines[idx:min(len(lines), idx+5)]).strip()\n                findings_4.append({\n                    \"file\": filepath,"
+    },
+    {
+      "file": "src/tools/systematic_codebase_audit.py",
+      "line": 61,
+      "code": "if \"if os.path.exists\" in line or \"if not os.path.exists\" in line:",
+      "context": "if \"if os.path.exists\" in line or \"if not os.path.exists\" in line:\n                context = \"\".join(lines[idx:min(len(lines), idx+5)]).strip()\n                findings_4.append({\n                    \"file\": filepath,\n                    \"line\": lineno,"
+    }
+  ]
+}

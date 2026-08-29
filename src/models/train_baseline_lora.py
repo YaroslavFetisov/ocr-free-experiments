@@ -157,12 +157,14 @@ def train_baseline_lora(
             lr=learning_rate,
             weight_decay=0.01
         )
-    except Exception:
+    except Exception as e:
+        print(f"[WARNING] bitsandbytes PagedAdamW8bit unavailable ({e}). Falling back to standard torch.optim.AdamW.")
         optimizer = torch.optim.AdamW(
             filter(lambda p: p.requires_grad, peft_model.parameters()),
             lr=learning_rate,
             weight_decay=0.01
         )
+
 
     total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
     warmup_steps = int(total_steps * 0.05)

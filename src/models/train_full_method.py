@@ -240,8 +240,10 @@ def train_full_method_with_geometry_loss(
     try:
         import bitsandbytes as bnb
         optimizer = bnb.optim.PagedAdamW8bit(trainable_params, lr=learning_rate, weight_decay=0.01)
-    except Exception:
+    except Exception as e:
+        print(f"[WARNING] bitsandbytes PagedAdamW8bit unavailable ({e}). Falling back to standard torch.optim.AdamW.")
         optimizer = torch.optim.AdamW(trainable_params, lr=learning_rate, weight_decay=0.01)
+
 
     total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
     warmup_steps = int(total_steps * 0.05)
