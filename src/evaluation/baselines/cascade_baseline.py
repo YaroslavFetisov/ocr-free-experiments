@@ -1,5 +1,5 @@
 """
-Baseline 1: Cascade Pipeline (PaddleOCR + LayoutLMv3 / Structured Parser).
+Baseline 1: Cascade Pipeline (EasyOCR / PaddleOCR + Rule-based Information Extraction).
 Represents the traditional two-stage document processing architecture.
 Subject to error propagation under visual perturbations (L1 - L5).
 """
@@ -30,15 +30,15 @@ except ImportError:
     _EASYOCR_AVAILABLE = False
 
 
-class CascadePaddleOCRExtractor(BaseDocumentExtractor):
+class CascadeOCRExtractor(BaseDocumentExtractor):
     """
-    Two-stage cascade extractor (Classic OCR + Rule/IE parser):
-    1. Optical Character Recognition (OCR) step via EasyOCR / PaddleOCR on GPU
+    Two-stage cascade extractor (Classic OCR + Rule-based IE parser):
+    1. Optical Character Recognition (OCR) step via EasyOCR (PyTorch/CUDA) or PaddleOCR
     2. Rule/regex entity extraction step
     """
 
     def __init__(self, use_gpu: bool = True, lang: str = "en"):
-        self._model_name = "Cascade-PaddleOCR-LayoutLM"
+        self._model_name = "Cascade-EasyOCR-RuleBased"
         self.use_gpu = use_gpu and _TORCH_AVAILABLE and torch.cuda.is_available()
         self.lang = lang
         self.ocr_engine = None
@@ -55,9 +55,10 @@ class CascadePaddleOCRExtractor(BaseDocumentExtractor):
             elif _EASYOCR_AVAILABLE:
                 self.ocr_engine = ("easyocr", easyocr.Reader(["en"], gpu=self.use_gpu))
             else:
-                raise RuntimeError("No OCR engine (PaddleOCR or EasyOCR) is available in environment.")
+                raise RuntimeError("No OCR engine (EasyOCR or PaddleOCR) is available in environment.")
 
     def _parse_entities_from_raw_ocr_lines(self, lines: List[str]) -> Dict[str, str]:
+
         """Heuristic rule & regex entity parser for SROIE receipts."""
         company = ""
         date = ""
@@ -139,4 +140,9 @@ class CascadePaddleOCRExtractor(BaseDocumentExtractor):
                     ocr_lines.append(str(item[1]))
 
         return self._parse_entities_from_raw_ocr_lines(ocr_lines)
+
+
+# Backward compatibility alias
+CascadePaddleOCRExtractor = CascadeOCRExtractor
+
 

@@ -15,6 +15,7 @@ from .metrics import compute_document_sample_metrics, calculate_rdi
 from .evaluator import DocumentEvaluator
 from .baselines import (
     BaseDocumentExtractor,
+    CascadeOCRExtractor,
     CascadePaddleOCRExtractor,
     DonutDocumentExtractor,
     Qwen2VLStandardLoRAExtractor
@@ -52,14 +53,18 @@ def run_baseline_benchmark(
     print(f"Loaded {len(metadata)} evaluation samples from {benchmark_metadata_path}")
 
     # Available baseline extractors
+    cascade_extractor = CascadeOCRExtractor()
     available_extractors: Dict[str, BaseDocumentExtractor] = {
-        "cascade_paddleocr": CascadePaddleOCRExtractor(),
+        "cascade_easyocr": cascade_extractor,
+        "cascade_paddleocr": cascade_extractor,  # Alias
         "donut_base_sroie": DonutDocumentExtractor(),
         "qwen2_vl_standard_lora": Qwen2VLStandardLoRAExtractor()
     }
 
     if models_to_evaluate is None:
-        models_to_evaluate = list(available_extractors.keys())
+        # Default 3 baselines
+        models_to_evaluate = ["cascade_easyocr", "donut_base_sroie", "qwen2_vl_standard_lora"]
+
 
     evaluator = DocumentEvaluator(output_dir=output_dir)
     full_baseline_results: Dict[str, Any] = {

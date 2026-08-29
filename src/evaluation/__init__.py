@@ -18,6 +18,7 @@ from .metrics import (
 from .evaluator import DocumentEvaluator
 from .baselines import (
     BaseDocumentExtractor,
+    CascadeOCRExtractor,
     CascadePaddleOCRExtractor,
     DonutDocumentExtractor,
     Qwen2VLStandardLoRAExtractor
@@ -33,7 +34,9 @@ __all__ = [
     "normalize_text_value",
     "DocumentEvaluator",
     "BaseDocumentExtractor",
+    "CascadeOCRExtractor",
     "CascadePaddleOCRExtractor",
     "DonutDocumentExtractor",
     "Qwen2VLStandardLoRAExtractor",
 ]
+

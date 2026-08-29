@@ -205,12 +205,13 @@ graph LR
 ### Матриця моделей та конфігурацій:
 | № | Конфігурація | Архітектура | Адаптація $\Theta_{\text{adapt}}$ | Функція втрат | Призначення |
 |---|---|---|---|---|---|
-| **1** | Baseline 1 (Каскад) | PaddleOCR + LayoutLMv3 | Стандартний пайплайн | Стандартна | Еталон традиційного підходу |
-| **2** | Baseline 2 (Історичний E2E) | Donut-base-sroie | Full Fine-Tuning | Cross-Entropy | Історичний бейзлайн OCR-free |
-| **3** | Baseline 3 (VLM Standard) | Qwen2-VL-2B-Instruct | LoRA тільки на LLM ($W_q, W_v$) | $\mathcal{L}_{\text{NLL}}$ | Базовий сучасний рівень VLM |
-| **4** | Ablation A | Qwen2-VL-2B-Instruct | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}}$** | $\mathcal{L}_{\text{NLL}}$ | Оцінка вкладу адаптера проектора |
-| **5** | Ablation B | Qwen2-VL-2B-Instruct | LoRA тільки на LLM | **$\mathcal{L}_{\text{NLL}} + \lambda\mathcal{L}_{\text{geo}}$** | Оцінка вкладу Geometry Loss |
-| **6** | **FULL METHOD (Ours)** | **Qwen2-VL-2B (або Llama-3.2)** | **Цільова $\Theta_{\text{adapt}}$** | **$\mathcal{L}_{\text{NLL}} + \lambda(e)\mathcal{L}_{\text{geo}}$** | **Повний запропонований метод** |
+| **1** | Baseline 1 (Каскад) | **Cascade-EasyOCR-RuleBased** (EasyOCR + Rule-based IE) | Стандартний двокроковий пайплайн | Стандартна | Еталон традиційного підходу (error propagation) |
+| **2** | Baseline 2 (Історичний E2E) | **Donut-base-sroie** (`philschmid/donut-base-sroie`) | Pre-trained / Fine-Tuned SROIE | Cross-Entropy | Історичний бейзлайн OCR-free (Swin-B + mBART) |
+| **3** | Baseline 3 (VLM Standard) | **Qwen2-VL-2B-Instruct** (`qwen2_vl_standard_lora`) | LoRA тільки на LLM ($W_q, W_v, W_k, W_o$) | $\mathcal{L}_{\text{NLL}}$ | Базовий сучасний рівень VLM (6 епох) |
+| **4** | Ablation A | **Qwen2-VL-2B-CrossModalLoRA** | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}}$** | $\mathcal{L}_{\text{NLL}}$ | Оцінка вкладу адаптера проектора |
+| **5** | Ablation B | **Qwen2-VL-2B-GeoLoss** | LoRA тільки на LLM | **$\mathcal{L}_{\text{NLL}} + \lambda\mathcal{L}_{\text{geo}}$** | Оцінка вкладу Geometry Loss |
+| **6** | **FULL METHOD (Ours)** | **Qwen2-VL-2B-FullMethod-GeoLoss** | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}} \cup \text{BBoxHead}$** | **$\mathcal{L}_{\text{NLL}} + \lambda(e)\mathcal{L}_{\text{geo}}$** | **Повний запропонований метод (6 епох)** |
+
 
 ---
 

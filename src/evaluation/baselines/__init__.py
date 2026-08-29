@@ -3,7 +3,7 @@ Baselines and Extractor Package for Document AI Benchmarking.
 """
 
 from .base import BaseDocumentExtractor
-from .cascade_baseline import CascadePaddleOCRExtractor
+from .cascade_baseline import CascadeOCRExtractor, CascadePaddleOCRExtractor
 from .donut_baseline import DonutDocumentExtractor
 from .qwen2_vl_baseline import Qwen2VLStandardLoRAExtractor
 from .qwen2_vl_targeted_extractor import Qwen2VLTargetedLoRAExtractor
@@ -14,6 +14,7 @@ from .qwen2_vl_full_method_extractor import (
 
 __all__ = [
     "BaseDocumentExtractor",
+    "CascadeOCRExtractor",
     "CascadePaddleOCRExtractor",
     "DonutDocumentExtractor",
     "Qwen2VLStandardLoRAExtractor",
@@ -21,3 +22,4 @@ __all__ = [
     "Qwen2VLGeoLossExtractor",
     "Qwen2VLFullMethodExtractor"
 ]
+
