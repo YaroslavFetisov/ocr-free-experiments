@@ -202,6 +202,8 @@ def train_baseline_lora(
                 image_grid_thw=image_grid_thw
             )
 
+            loss = outputs.loss / gradient_accumulation_steps
+            loss.backward()
             step_loss = loss.item() * gradient_accumulation_steps
             running_loss += step_loss
 

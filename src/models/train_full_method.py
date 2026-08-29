@@ -318,6 +318,8 @@ def train_full_method_with_geometry_loss(
                 gt_boxes=gt_boxes,
                 current_epoch=float(epoch - 1 + (batch_idx / len(train_loader)))
             )
+            total_loss = loss_dict["loss"] / gradient_accumulation_steps
+            total_loss.backward()
             step_loss = total_loss.item() * gradient_accumulation_steps
             running_loss += step_loss
             last_geo_loss = float(loss_dict.get("geo_loss", 0.0))
