@@ -4,10 +4,12 @@ Standard PEFT baseline where LoRA is attached ONLY to LLM attention projection w
 (q_proj, v_proj, k_proj, o_proj) while visual.merger is completely frozen.
 """
 
+import os
 from typing import Dict, Any, Optional, List
 from PIL import Image
 from .base import BaseDocumentExtractor
 from ..metrics import extract_json_from_response
+
 
 try:
     import torch
