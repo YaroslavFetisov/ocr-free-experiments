@@ -10,11 +10,6 @@ Implements Stage 2 Requirement:
 
 import os
 import sys
-
-# Prevent CUDA memory fragmentation on Windows
-if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
-    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "max_split_size_mb:128"
-
 import math
 import argparse
 from typing import Optional, Dict, Any, List
