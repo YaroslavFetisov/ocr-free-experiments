@@ -10,6 +10,11 @@ Implements Stage 2 Requirement:
 
 import os
 import sys
+
+# Prevent CUDA memory fragmentation on Windows
+if "PYTORCH_CUDA_ALLOC_CONF" not in os.environ:
+    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "max_split_size_mb:128"
+
 import math
 import argparse
 from typing import Optional, Dict, Any, List
@@ -217,6 +222,9 @@ def train_baseline_lora(
                 scheduler.step()
                 optimizer.zero_grad()
                 step_count += 1
+
+            if (batch_idx + 1) % 25 == 0 and torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
             vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
             pbar.set_postfix({"loss": f"{step_loss:.4f}", "vram": vram_gb})
