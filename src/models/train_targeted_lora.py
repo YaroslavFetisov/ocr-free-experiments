@@ -275,9 +275,8 @@ def train_targeted_cross_modal_lora(
                 image_grid_thw=image_grid_thw
             )
 
-            loss = outputs.loss / gradient_accumulation_steps
-            loss.backward()
-            running_loss += loss.item() * gradient_accumulation_steps
+            step_loss = loss.item() * gradient_accumulation_steps
+            running_loss += step_loss
 
             # Verify gradient flow on first step
             if step_count == 0 and batch_idx == 0:
@@ -285,7 +284,9 @@ def train_targeted_cross_modal_lora(
                 print(f"[GRADIENT CHECK] Projector tensors with gradient: {grad_check['projector_tensors_with_grad']}")
                 assert grad_check["projector_tensors_with_grad"] > 0, "No gradients reaching visual.merger!"
 
-            del outputs, input_ids, attention_mask, labels, pixel_values
+            del outputs, input_ids, attention_mask, labels, pixel_values, loss
+            if image_grid_thw is not None:
+                del image_grid_thw
 
             if (batch_idx + 1) % gradient_accumulation_steps == 0:
                 # Clip grad norm (DoD: gradient_norm < 1.0)
@@ -303,7 +304,7 @@ def train_targeted_cross_modal_lora(
                 torch.cuda.empty_cache()
 
             vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
-            pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}", "vram": vram_gb})
+            pbar.set_postfix({"loss": f"{step_loss:.4f}", "vram": vram_gb})
 
 
         epoch_loss = running_loss / len(train_loader)
@@ -333,6 +334,15 @@ def train_targeted_cross_modal_lora(
         json.dump(training_summary, f, indent=2)
 
     print(f"\n[SUCCESS] Stage 3 Targeted Cross-Modal LoRA weights and audit saved to: {output_dir}")
+
+    # 10. Clean up GPU Memory and Teardown
+    del peft_model, model, optimizer, scheduler, train_loader, train_dataset
+    import gc
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        print(f"[TEARDOWN] VRAM cleanly released. Remaining allocated: {torch.cuda.memory_allocated() / (1024**3):.2f} GB")
+
     return training_summary
 
 

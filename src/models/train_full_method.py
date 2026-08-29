@@ -318,11 +318,17 @@ def train_full_method_with_geometry_loss(
                 gt_boxes=gt_boxes,
                 current_epoch=float(epoch - 1 + (batch_idx / len(train_loader)))
             )
-            total_loss = loss_dict["loss"] / gradient_accumulation_steps
-            total_loss.backward()
-            running_loss += total_loss.item() * gradient_accumulation_steps
+            step_loss = total_loss.item() * gradient_accumulation_steps
+            running_loss += step_loss
+            last_geo_loss = float(loss_dict.get("geo_loss", 0.0))
 
-            del outputs, input_ids, attention_mask, labels, pixel_values
+            del outputs, input_ids, attention_mask, labels, pixel_values, total_loss, loss_dict
+            if image_grid_thw is not None:
+                del image_grid_thw
+            if pred_boxes is not None:
+                del pred_boxes
+            if gt_boxes is not None:
+                del gt_boxes
 
             if (batch_idx + 1) % gradient_accumulation_steps == 0:
                 all_params = list(peft_model.parameters()) + list(bbox_head.parameters())
@@ -342,7 +348,7 @@ def train_full_method_with_geometry_loss(
             vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
             pbar.set_postfix({
                 "loss": f"{running_loss / (batch_idx + 1):.4f}",
-                "geo": f"{loss_dict.get('geo_loss', 0.0):.4f}",
+                "geo": f"{last_geo_loss:.4f}",
                 "vram": vram_gb
             })
 
@@ -379,6 +385,14 @@ def train_full_method_with_geometry_loss(
 
     with open(os.path.join(output_dir, "full_method_training_info.json"), "w", encoding="utf-8") as f:
         json.dump(training_summary, f, indent=2)
+
+    # 8. Clean up GPU Memory and Teardown
+    del peft_model, model, bbox_head, optimizer, scheduler, train_loader, train_dataset
+    import gc
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        print(f"[TEARDOWN] VRAM cleanly released. Remaining allocated: {torch.cuda.memory_allocated() / (1024**3):.2f} GB")
 
     return training_summary
 

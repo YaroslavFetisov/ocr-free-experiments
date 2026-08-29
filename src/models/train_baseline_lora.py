@@ -202,11 +202,12 @@ def train_baseline_lora(
                 image_grid_thw=image_grid_thw
             )
 
-            loss = outputs.loss / gradient_accumulation_steps
-            loss.backward()
-            running_loss += loss.item() * gradient_accumulation_steps
+            step_loss = loss.item() * gradient_accumulation_steps
+            running_loss += step_loss
 
-            del outputs, input_ids, attention_mask, labels, pixel_values
+            del outputs, input_ids, attention_mask, labels, pixel_values, loss
+            if image_grid_thw is not None:
+                del image_grid_thw
 
             if (batch_idx + 1) % gradient_accumulation_steps == 0:
                 torch.nn.utils.clip_grad_norm_(peft_model.parameters(), max_norm=1.0)
@@ -219,20 +220,25 @@ def train_baseline_lora(
                 torch.cuda.empty_cache()
 
             vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
-            pbar.set_postfix({"loss": f"{loss.item() * gradient_accumulation_steps:.4f}", "vram": vram_gb})
+            pbar.set_postfix({"loss": f"{step_loss:.4f}", "vram": vram_gb})
 
         epoch_loss = running_loss / len(train_loader)
         print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f}")
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-
-
-
     # 8. Save Trained Adapters
     peft_model.save_pretrained(output_dir)
     processor.save_pretrained(output_dir)
     print(f"\n[SUCCESS] Standard LoRA baseline weights saved to: {output_dir}")
+
+    # 9. Clean up GPU Memory and Teardown
+    del peft_model, model, optimizer, scheduler, train_loader, train_dataset
+    import gc
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        print(f"[TEARDOWN] VRAM cleanly released. Remaining allocated: {torch.cuda.memory_allocated() / (1024**3):.2f} GB")
 
     return output_dir
 
