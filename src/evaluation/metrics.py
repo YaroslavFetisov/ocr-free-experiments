@@ -76,11 +76,12 @@ def extract_json_from_response(raw_text: str) -> Dict[str, Any]:
 
 def normalize_text_value(val: Any) -> str:
     """
-    Normalizes string for evaluation matching:
+    Normalizes string for evaluation matching (ICDAR SROIE standard):
     - lowercased, trimmed whitespace
-    - cleans currency signs ($, RM, MYR)
+    - cleans currency signs ($, RM, MYR, €, £)
     - standardizes decimal commas to dots in numbers (e.g. 193,00 -> 193.00)
-    - strips trailing and leading punctuation
+    - standardizes punctuation and abbreviation dots (e.g. SDN. BHD. -> sdn bhd)
+    - removes non-alphanumeric noise while preserving date slashes and number decimals
     """
     if val is None:
         return ""
@@ -88,12 +89,20 @@ def normalize_text_value(val: Any) -> str:
     # Strip currency identifiers
     text = re.sub(r"^(?:rm|myr|\$|€|£)\s*", "", text)
     text = re.sub(r"\s*(?:rm|myr|\$|€|£)$", "", text)
-    # Standardize decimal separator if purely numerical e.g. 193,00 -> 193.00
+    # Standardize numbers with decimal comma e.g. 193,00 -> 193.00
     if re.match(r"^\d+,\d{1,2}$", text):
         text = text.replace(",", ".")
+    # Normalize common abbreviations
+    text = text.replace("sdn. bhd.", "sdn bhd").replace("sdn.bhd.", "sdn bhd").replace("sdn.bhd", "sdn bhd")
+    text = text.replace("co.", "co").replace("no.", "no")
+    # Replace non-alphanumeric noise except date slashes/hyphens and decimal dots with space
+    text = re.sub(r"[^\w\s\./\-]", " ", text)
+    # Remove dots that are not decimal separators in numbers
+    text = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", text)
     # Standardize whitespace
     text = re.sub(r"\s+", " ", text)
-    return text.strip(" .,;:")
+    return text.strip(" .,;:-")
+
 
 
 

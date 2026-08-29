@@ -67,27 +67,47 @@ class CascadeOCRExtractor(BaseDocumentExtractor):
 
         # Regex patterns
         date_pattern = re.compile(r"\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})\b")
-        total_pattern = re.compile(r"(?:TOTAL|AMOUNT|BAL|NET)[\s:.]*([$€£]?\s*\d+[.,]\d{2})", re.IGNORECASE)
+        total_pattern = re.compile(r"(?:TOTAL|AMOUNT|BAL|NET|PAYABLE|GRAND TOTAL)[\s:.]*([$€£]?\s*\d+[.,]\d{2})", re.IGNORECASE)
         price_fallback = re.compile(r"\b\d+[.,]\d{2}\b")
-        address_keywords = ["jalan", "street", "road", "ave", "block", "no.", "taman", "lorong", "flr", "floor", "tel:", "kyiv", "selangor", "johor", "klang", "alam"]
+        
+        # Meta tags to ignore as company names
+        ignore_as_company = {
+            "copy", "tax invoice", "invoice", "cash receipt", "receipt", "official receipt",
+            "welcome", "welcome to", "simplified tax invoice", "credit note", "original", "duplicate"
+        }
+        
+        # Address indicators
+        address_keywords = [
+            "jalan", "street", "road", "ave", "block", "no.", "no ", "taman", "lorong", "flr",
+            "floor", "selangor", "johor", "klang", "alam", "penang", "kuala lumpur", "permas",
+            "bandar", "seri", "batu", "petaling", "masai", "shah alam", "bukit", "damansara"
+        ]
 
-        for idx, raw_line in enumerate(lines):
-            line = raw_line.strip()
-            if not line:
+        cleaned_lines = [l.strip() for l in lines if l.strip()]
+
+        # 1. Company candidate search (prefer lines with company indicators e.g. SDN BHD, or top non-meta line)
+        for idx, line in enumerate(cleaned_lines[:5]):
+            low = line.lower()
+            if low in ignore_as_company or len(line) < 3:
                 continue
-
-            # First non-empty lines are usually company
-            if not company and len(line) > 3 and not date_pattern.search(line) and not total_pattern.search(line):
+            if any(term in low for term in ["sdn", "bhd", "enterprise", "restaurant", "marketing", "mart", "trading", "cafe", "store", "station", "stationery", "holding"]):
                 company = line
-                continue
+                break
+        
+        if not company and cleaned_lines:
+            for line in cleaned_lines[:4]:
+                low = line.lower()
+                if low not in ignore_as_company and len(line) >= 3 and not date_pattern.search(line) and not total_pattern.search(line):
+                    company = line
+                    break
 
-            # Date match
+        # 2. Date and Total matches
+        for line in cleaned_lines:
             if not date:
                 d_match = date_pattern.search(line)
                 if d_match:
                     date = d_match.group(1)
 
-            # Total match
             if not total:
                 t_match = total_pattern.search(line)
                 if t_match:
@@ -97,13 +117,20 @@ class CascadeOCRExtractor(BaseDocumentExtractor):
                     if p_match:
                         total = p_match.group(0)
 
-            # Address match
-            if any(k in line.lower() for k in address_keywords):
-                address_parts.append(line)
+        # 3. Address extraction (exclude phone/fax/gst metadata)
+        for line in cleaned_lines:
+            low = line.lower()
+            if line == company:
+                continue
+            if any(k in low for k in address_keywords):
+                # Clean trailing phone/fax tags from address lines
+                cleaned_addr_line = re.sub(r"(?:tel|fax|gst|reg\s*no)[\s:.\d\-/]+.*$", "", line, flags=re.IGNORECASE).strip(" ;,:")
+                if cleaned_addr_line:
+                    address_parts.append(cleaned_addr_line)
 
-        # Total fallback from bottom up if still empty
+        # 4. Total fallback from bottom up if still empty
         if not total:
-            for line in reversed(lines):
+            for line in reversed(cleaned_lines):
                 p_match = price_fallback.search(line)
                 if p_match:
                     total = p_match.group(0)
@@ -112,9 +139,10 @@ class CascadeOCRExtractor(BaseDocumentExtractor):
         return {
             "company": company,
             "date": date,
-            "address": " ".join(address_parts) if address_parts else "",
+            "address": ", ".join(address_parts) if address_parts else "",
             "total": total
         }
+
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         """
