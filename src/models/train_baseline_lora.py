@@ -237,14 +237,18 @@ def train_baseline_lora(
     return output_dir
 
 
+# Functional alias for pipeline compatibility
+train_standard_lora_baseline = train_baseline_lora
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Qwen2-VL Standard LoRA Baseline on SROIE")
     parser.add_argument("--model", type=str, default="Qwen/Qwen2-VL-2B-Instruct")
     parser.add_argument("--data_dir", type=str, default=None)
     parser.add_argument("--output_dir", type=str, default="results/checkpoints/qwen2_vl_standard_lora")
     parser.add_argument("--epochs", type=int, default=6)
-    parser.add_argument("--batch_size", type=int, default=2)
-    parser.add_argument("--grad_accum", type=int, default=2)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--grad_accum", type=int, default=4)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--dry_run", action="store_true", help="Run dry run verification")
 
