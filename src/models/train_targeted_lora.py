@@ -319,7 +319,7 @@ def train_targeted_cross_modal_lora(
                 optimizer.zero_grad()
                 step_count += 1
 
-            if (batch_idx + 1) % 25 == 0 and torch.cuda.is_available():
+            if torch.cuda.is_available() and (torch.cuda.memory_reserved() > 6.5 * (1024**3) or (batch_idx + 1) % 10 == 0):
                 torch.cuda.empty_cache()
 
             if torch.cuda.is_available():
