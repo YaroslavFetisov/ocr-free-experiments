@@ -137,13 +137,24 @@ def verify_trainable_parameters(
     projector_modules_trainable = []
     vision_backbone_unfrozen = []
 
+    # If PEFT model, use PEFT's native uncompressed parameter calculation
+    if hasattr(model, "get_nb_trainable_parameters"):
+        peft_trainable, peft_total = model.get_nb_trainable_parameters()
+        total_params = peft_total
+        trainable_params = peft_trainable
+    else:
+        for name, param in model.named_parameters():
+            numel = param.numel()
+            # If 4-bit quantized uint8 weights in bitsandbytes, unpack true parameter count (2 weights per byte)
+            p_dtype = getattr(param, "dtype", None)
+            if _TORCH_AVAILABLE and p_dtype == torch.uint8 and "weight" in name:
+                numel = numel * 2
+            total_params += numel
+            if getattr(param, "requires_grad", False):
+                trainable_params += numel
+
     for name, param in model.named_parameters():
         numel = param.numel()
-        total_params += numel
-
-        if param.requires_grad:
-            trainable_params += numel
-
         # Check projector modules
         if target_projector_keyword in name:
             projector_params += numel
