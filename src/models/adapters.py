@@ -156,15 +156,15 @@ def verify_trainable_parameters(
     for name, param in model.named_parameters():
         numel = param.numel()
         # Check projector modules
-        if target_projector_keyword in name:
+        if target_projector_keyword and target_projector_keyword in name:
             projector_params += numel
-            if param.requires_grad:
+            if getattr(param, "requires_grad", False):
                 projector_trainable_params += numel
                 projector_modules_trainable.append(name)
 
         # Check vision backbone (e.g. visual.patch_embed, visual.blocks)
-        if "visual" in name and target_projector_keyword not in name:
-            if param.requires_grad:
+        if "visual" in name and (not target_projector_keyword or target_projector_keyword not in name):
+            if getattr(param, "requires_grad", False):
                 vision_backbone_unfrozen.append(name)
 
     trainable_pct = (trainable_params / max(1, total_params)) * 100.0
