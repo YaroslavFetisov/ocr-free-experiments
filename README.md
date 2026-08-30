@@ -104,16 +104,23 @@ graph TD
     end
 ```
 
-### 3.1 Формалізація параметричного простору адаптації $\Theta_{\text{adapt}}$
-Нехай $\theta_0$ — повний набір фіксованих ваг попередньо навченої VLM. Простір адаптації визначається як:
-$$\Theta_{\text{adapt}} = \Theta_{\text{merger}} \cup \Theta_{\text{attn}} \cup \Theta_{\text{mlp}}$$
+### 3.1 Формалізація параметричного простору адаптації $\Theta_{\text{trainable}}$
+Нехай $\theta_0$ — повний набір фіксованих ваг попередньо навченої VLM ($|\theta_0| \approx 2.23\text{ млрд}$). Сумарний простір оптимізованих параметрів методу визначається як:
+$$\Theta_{\text{trainable}} = \Theta_{\text{adapt}} \cup \Theta_{\text{head}}$$
 де:
-* $\Theta_{\text{merger}}$ — параметри лінійних проекцій міжмодального проектора (`visual.merger.mlp.0`, `visual.merger.mlp.2`), що стискають та вирівнюють 2D-патчі;
-* $\Theta_{\text{attn}}$ — проекційні матриці $W_q, W_k, W_v, W_o$ шарів уваги мовного декодера;
-* $\Theta_{\text{mlp}}$ — ваги $W_{\text{gate}}, W_{\text{up}}, W_{\text{down}}$ шарів прямого поширення (FFN).
+1. **Простір міжмодальної адаптації $\Theta_{\text{adapt}}$ ($18.735\text{M}$ ваг, $0.8410\%$):**
+   $$\Theta_{\text{adapt}} = \Theta_{\text{merger}} \cup \Theta_{\text{attn}} \cup \Theta_{\text{mlp}}$$
+   * $\Theta_{\text{merger}}$ — параметри лінійних проекцій міжмодального проектора (`visual.merger.mlp.0`, `visual.merger.mlp.2`), що стискають та вирівнюють 2D-патчі;
+   * $\Theta_{\text{attn}}$ — проекційні матриці $W_q, W_k, W_v, W_o$ шарів уваги мовного декодера;
+   * $\Theta_{\text{mlp}}$ — ваги $W_{\text{gate}}, W_{\text{up}}, W_{\text{down}}$ шарів прямого поширення (FFN).
+   Для кожного шару $W \in \Theta_{\text{adapt}}$ застосовується низькорангова модифікація:
+   $$W_{\text{eff}} = W_0 + \frac{\alpha}{r} A B, \quad A \in \mathbb{R}^{d_{\text{in}} \times r}, \; B \in \mathbb{R}^{r \times d_{\text{out}}}, \; r \ll \min(d_{\text{in}}, d_{\text{out}})$$
 
-Для кожного шару $W \in \Theta_{\text{adapt}}$ застосовується низькорангова модифікація:
-$$W_{\text{eff}} = W_0 + \frac{\alpha}{r} A B, \quad A \in \mathbb{R}^{d_{\text{in}} \times r}, \; B \in \mathbb{R}^{r \times d_{\text{out}}}, \; r \ll \min(d_{\text{in}}, d_{\text{out}})$$
+2. **Допоміжний тренувальний проектор просторового вирівнювання $\Theta_{\text{head}}$ ($0.398\text{M}$ ваг, $0.0179\%$):**
+   * $\Phi_{\text{geo}}(\cdot)$ (`DocumentBBoxRegressionHead`) — 2-шаровий MLP ($1536 \to 256 \to 16$), що відображає приховані стани декодера у неперервні 2D-координати $B_{\text{pred}} \in [0, 1000)^4$ для обчислення допоміжного лосу $\mathcal{L}_{\text{geo}}$.
+   * **Нульовий оверхед на інференсі (Zero-Inference-Overhead):** $\Phi_{\text{geo}}$ використовується **виключно під час навчання** як допоміжний регуляризатор градієнтів міжмодального проектора і повністю відкидається на етапі тестування/інференсу.
+
+$$\mathbf{|\Theta_{\text{trainable}}| = 18.735\text{M} + 0.398\text{M} = 19.133\text{M} \quad (0.8589\% \approx 0.86\% < 1.0\%)}$$
 
 ---
 
@@ -137,36 +144,40 @@ Algorithm 1: Targeted Cross-Modal Fine-Tuning for OCR-free Document AI
 Input:
   D_train = {(I_i, y_i^gt, B_i^gt)}   -- Навчальна вибірка пар (зображення, JSON, bboxes)
   θ₀                                   -- Заморожені ваги базової VLM (Qwen2-VL / Llama-3.2)
-  Θ_adapt                              -- Цільовий простір (visual.merger + attention + mlp)
+  Θ_trainable                          -- Цільовий простір (Θ_adapt ∪ Θ_head, <1% бюджет)
   r = 16, α = 32, p_drop = 0.05        -- Гіперпараметри LoRA
   λ_max = 0.1, e_warmup = 2, μ = 1.0   -- Параметри Geometry-Aware Loss
-  N_epochs, lr, batch_size             -- Параметри оптимізатора
+  N_epochs, lr, head_lr, batch_size    -- Параметри оптимізатора
 
 Output:
-  Δθ_adapt                             -- Оптимізовані матриці низькорангових адаптерів
+  Δθ_adapt                             -- Оптимізовані матриці міжмодальних LoRA-адаптерів
 
 1:  Ініціалізувати LoRA-матриці: A ~ N(0, σ²), B = 0 для всіх модулів у Θ_adapt
-2:  Зафіксувати базові ваги: requires_grad(θ₀) ← False
-3:  for epoch e = 1 to N_epochs do
-4:      λ(e) ← λ_max * min(1.0, e / e_warmup)
-5:      for batch (I, y_gt, B_gt) in DataLoader(D_train, batch_size) do
-6:          // 1. Прямий прохід через візуальний енкодер та проектор:
-7:          V ← VisionTransformer(I)
-8:          H_v ← (visual.merger + Δθ_merger)(V)
-9:          
-10:         // 2. Авторегресивний декодинг у мовному просторі:
-11:         (y_pred, B_pred) ← LLMDecoder(H_v, Prompt, Δθ_attn, Δθ_mlp)
-12:         
-13:         // 3. Обчислення комбінованого лосу:
-14:         L_NLL ← CrossEntropy(y_pred, y_gt)
-15:         L_geo ← GIoU(B_pred, B_gt) + μ * SmoothL1(B_pred, B_gt)
-16:         L_total ← L_NLL + λ(e) * L_geo
-17:         
-18:         // 4. Оновлення адаптерів (тільки параметрів із Θ_adapt):
-19:         Δθ_adapt ← Δθ_adapt - lr * ∇_{Δθ_adapt}(L_total)
-20:     end for
-21: end for
-22: return Δθ_adapt
+2:  Ініціалізувати допоміжну голову регресії координат: Φ_geo(·; Θ_head)
+3:  Зафіксувати базові ваги: requires_grad(θ₀) ← False
+4:  for epoch e = 1 to N_epochs do
+5:      λ(e) ← λ_max * min(1.0, e / e_warmup)
+6:      for batch (I, y_gt, B_gt) in DataLoader(D_train, batch_size) do
+7:          // 1. Прямий прохід через візуальний енкодер (no_grad) та адаптований проектор:
+8:          V ← VisionTransformer(I)
+9:          H_v ← (visual.merger + Δθ_merger)(V)
+10:         
+11:         // 2. Авторегресивний форвард у мовному декодері та диференційовна регресія BBox:
+12:         (y_pred, H_dec) ← LLMDecoder(H_v, Prompt, Δθ_attn, Δθ_mlp)
+13:         B_pred ← Φ_geo(MeanPool(H_dec, Mask); Θ_head)
+14:         
+15:         // 3. Обчислення комбінованого лосу:
+16:         L_NLL ← CrossEntropy(y_pred, y_gt)
+17:         L_geo ← GIoU(B_pred, B_gt) + μ * SmoothL1(B_pred, B_gt)
+18:         L_total ← L_NLL + λ(e) * L_geo
+19:         
+20:         // 4. Оновлення адаптерів та допоміжної голови:
+21:         Δθ_adapt ← Δθ_adapt - lr * ∇_{Δθ_adapt}(L_total)
+22:         Θ_head   ← Θ_head - head_lr * ∇_{Θ_head}(L_total)
+23:     end for
+24: end for
+25: // Етап інференсу: Φ_geo відкидається, генерація відбувається нативно через LLMDecoder:
+26: return Δθ_adapt
 ```
 
 ---
@@ -204,14 +215,14 @@ graph LR
 ```
 
 ### Матриця моделей та конфігурацій:
-| № | Конфігурація | Архітектура | Адаптація $\Theta_{\text{adapt}}$ | Функція втрат | Призначення |
+| № | Конфігурація | Архітектура | Адаптація $\Theta_{\text{trainable}}$ | Функція втрат | Призначення |
 |---|---|---|---|---|---|
 | **1** | Baseline 1 (Каскад) | **Cascade-EasyOCR-RuleBased** (EasyOCR + Rule-based IE) | Стандартний двокроковий пайплайн | Стандартна | Еталон традиційного підходу (error propagation) |
 | **2** | Baseline 2 (Історичний E2E) | **Donut-base-sroie** (`philschmid/donut-base-sroie`) | Pre-trained / Fine-Tuned SROIE | Cross-Entropy | Історичний бейзлайн OCR-free (Swin-B + mBART) |
 | **3** | Baseline 3 (VLM Standard) | **Qwen2-VL-2B-Instruct** (`qwen2_vl_standard_lora`) | LoRA тільки на LLM ($W_q, W_v, W_k, W_o$) | $\mathcal{L}_{\text{NLL}}$ | Базовий сучасний рівень VLM (6 епох) |
-| **4** | Ablation A | **Qwen2-VL-2B-CrossModalLoRA** | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}}$** | $\mathcal{L}_{\text{NLL}}$ | Оцінка вкладу адаптера проектора |
-| **5** | Ablation B | **Qwen2-VL-2B-GeoLoss** | LoRA тільки на LLM | **$\mathcal{L}_{\text{NLL}} + \lambda\mathcal{L}_{\text{geo}}$** | Оцінка вкладу Geometry Loss |
-| **6** | **FULL METHOD (Ours)** | **Qwen2-VL-2B-FullMethod-GeoLoss** | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}} \cup \text{BBoxHead}$** | **$\mathcal{L}_{\text{NLL}} + \lambda(e)\mathcal{L}_{\text{geo}}$** | **Повний запропонований метод (6 епох)** |
+| **4** | Ablation A | **Qwen2-VL-2B-CrossModalLoRA** | **Цільова $\Theta_{\text{merger}} \cup \Theta_{\text{LLM}}$ ($0.84\%$)** | $\mathcal{L}_{\text{NLL}}$ | Оцінка вкладу адаптера проектора |
+| **5** | Ablation B | **Qwen2-VL-2B-GeoLoss** | LoRA тільки на LLM ($0.20\%$) | **$\mathcal{L}_{\text{NLL}} + \lambda\mathcal{L}_{\text{geo}}$** | Оцінка вкладу Geometry Loss |
+| **6** | **FULL METHOD (Ours)** | **Qwen2-VL-2B-FullMethod-GeoLoss** | **Цільова $\Theta_{\text{adapt}} \cup \Theta_{\text{head}}$ ($0.86\% < 1.0\%$)** | **$\mathcal{L}_{\text{NLL}} + \lambda(e)\mathcal{L}_{\text{geo}}$** | **Повний запропонований метод (6 епох)** |
 
 
 ---
