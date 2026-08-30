@@ -218,6 +218,21 @@ def train_targeted_cross_modal_lora(
     print(f"[AUDIT] Projector Trainable: {proj_trn}")
     print(f"[AUDIT] Vision Backbone Frozen: {vis_frz}")
 
+    # Wrap the 32 frozen ViT blocks in no_grad while keeping merger autograd active for LoRA
+    raw_visual = peft_model.base_model.model.visual if hasattr(peft_model, "base_model") else model.visual
+    def selective_no_grad_visual_fwd(hidden_states, grid_thw):
+        with torch.no_grad():
+            hidden_states = raw_visual.patch_embed(hidden_states)
+            rotary_pos_emb = raw_visual.rot_pos_emb(grid_thw)
+            cu_seqlens = torch.repeat_interleave(
+                grid_thw[:, 1] * grid_thw[:, 2], grid_thw[:, 0]
+            ).cumsum(dim=0, dtype=torch.int32)
+            cu_seqlens = torch.nn.functional.pad(cu_seqlens, (1, 0), value=0)
+            for blk in raw_visual.blocks:
+                hidden_states = blk(hidden_states, cu_seqlens=cu_seqlens, rotary_pos_emb=rotary_pos_emb)
+        return raw_visual.merger(hidden_states)
+    raw_visual.forward = selective_no_grad_visual_fwd
+
 
     # 6. Setup 8-bit Paged Optimizer and Cosine Scheduler
     try:

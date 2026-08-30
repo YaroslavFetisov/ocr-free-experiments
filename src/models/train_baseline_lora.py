@@ -149,6 +149,14 @@ def train_baseline_lora(
     )
     peft_model = prepare_model_for_qlora(model, lora_config)
 
+    # Wrap frozen vision tower in no_grad to eliminate activation graphs for 32 ViT blocks
+    raw_visual = peft_model.base_model.model.visual if hasattr(peft_model, "base_model") else model.visual
+    orig_visual_fwd = raw_visual.forward
+    def no_grad_visual_fwd(*args, **kwargs):
+        with torch.no_grad():
+            return orig_visual_fwd(*args, **kwargs)
+    raw_visual.forward = no_grad_visual_fwd
+
     # 6. Setup 8-bit Paged Optimizer and Cosine Scheduler
     try:
         import bitsandbytes as bnb

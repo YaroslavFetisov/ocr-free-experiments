@@ -235,6 +235,28 @@ def train_full_method_with_geometry_loss(
     print(f"[AUDIT] Projector Trainable: {proj_trn}")
     print(f"[AUDIT] Vision Backbone Frozen: {vis_frz}")
 
+    # Wrap frozen vision blocks in no_grad to eliminate activation memory graphs
+    raw_visual = peft_model.base_model.model.visual if hasattr(peft_model, "base_model") else model.visual
+    if use_targeted_lora:
+        def selective_no_grad_visual_fwd(hidden_states, grid_thw):
+            with torch.no_grad():
+                hidden_states = raw_visual.patch_embed(hidden_states)
+                rotary_pos_emb = raw_visual.rot_pos_emb(grid_thw)
+                cu_seqlens = torch.repeat_interleave(
+                    grid_thw[:, 1] * grid_thw[:, 2], grid_thw[:, 0]
+                ).cumsum(dim=0, dtype=torch.int32)
+                cu_seqlens = torch.nn.functional.pad(cu_seqlens, (1, 0), value=0)
+                for blk in raw_visual.blocks:
+                    hidden_states = blk(hidden_states, cu_seqlens=cu_seqlens, rotary_pos_emb=rotary_pos_emb)
+            return raw_visual.merger(hidden_states)
+        raw_visual.forward = selective_no_grad_visual_fwd
+    else:
+        orig_vis_fwd = raw_visual.forward
+        def full_no_grad_visual_fwd(*args, **kwargs):
+            with torch.no_grad():
+                return orig_vis_fwd(*args, **kwargs)
+        raw_visual.forward = full_no_grad_visual_fwd
+
     hidden_size = getattr(model.config, "hidden_size", 1536)
     bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size, num_fields=4).to(device)
 
