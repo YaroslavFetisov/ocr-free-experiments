@@ -155,8 +155,19 @@ class Qwen2VLTargetedLoRAExtractor(BaseDocumentExtractor):
         return extract_json_from_response(response_text)
 
     def unload_model(self) -> None:
-        """Completely tears down model weights and frees CUDA memory."""
+        """Completely tears down model weights, Accelerate hooks, and frees CUDA memory."""
         if self.model is not None:
+            try:
+                from accelerate.hooks import remove_hook_from_module
+                for module in self.model.modules():
+                    remove_hook_from_module(module, recurse=False)
+            except Exception:
+                pass
+            if hasattr(self.model, "unload"):
+                try:
+                    self.model = self.model.unload()
+                except Exception:
+                    pass
             del self.model
             self.model = None
         if self.processor is not None:

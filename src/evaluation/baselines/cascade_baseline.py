@@ -169,6 +169,22 @@ class CascadeOCRExtractor(BaseDocumentExtractor):
 
         return self._parse_entities_from_raw_ocr_lines(ocr_lines)
 
+    def unload_model(self) -> None:
+        """Unloads OCR engine and releases PyTorch/CUDA detector and recognizer tensors."""
+        if self.ocr_engine is not None:
+            engine_type, engine = self.ocr_engine
+            if engine_type == "easyocr":
+                if hasattr(engine, "detector"):
+                    del engine.detector
+                if hasattr(engine, "recognizer"):
+                    del engine.recognizer
+            del engine
+            self.ocr_engine = None
+        if _TORCH_AVAILABLE and torch.cuda.is_available():
+            import gc
+            gc.collect()
+            torch.cuda.empty_cache()
+
 
 # Backward compatibility alias
 CascadePaddleOCRExtractor = CascadeOCRExtractor
