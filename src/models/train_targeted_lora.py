@@ -254,6 +254,8 @@ def train_targeted_cross_modal_lora(
     max_observed_grad_norm = 0.0
 
     for epoch in range(1, epochs + 1):
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
         running_loss = 0.0
         optimizer.zero_grad()
         pbar = tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}")
@@ -305,13 +307,24 @@ def train_targeted_cross_modal_lora(
             if (batch_idx + 1) % 25 == 0 and torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-            vram_gb = f"{torch.cuda.memory_allocated() / (1024**3):.1f}G" if torch.cuda.is_available() else "N/A"
-            pbar.set_postfix({"loss": f"{step_loss:.4f}", "vram": vram_gb})
-
+            if torch.cuda.is_available():
+                alloc_gb = torch.cuda.memory_allocated() / (1024**3)
+                res_gb = torch.cuda.memory_reserved() / (1024**3)
+                peak_gb = torch.cuda.max_memory_allocated() / (1024**3)
+                pbar.set_postfix({
+                    "loss": f"{step_loss:.4f}",
+                    "alloc": f"{alloc_gb:.1f}G",
+                    "res": f"{res_gb:.1f}G",
+                    "peak": f"{peak_gb:.1f}G"
+                })
+            else:
+                pbar.set_postfix({"loss": f"{step_loss:.4f}"})
 
         epoch_loss = running_loss / len(train_loader)
         epoch_losses.append(epoch_loss)
-        print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f} (Max Grad Norm: {max_observed_grad_norm:.3f})")
+        peak_alloc = torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
+        peak_res = torch.cuda.max_memory_reserved() / (1024**3) if torch.cuda.is_available() else 0.0
+        print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f} (Max Grad Norm: {max_observed_grad_norm:.3f}) | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
