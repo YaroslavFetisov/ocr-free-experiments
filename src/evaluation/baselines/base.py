@@ -35,3 +35,7 @@ class BaseDocumentExtractor(ABC):
             p = prompts[idx] if prompts and idx < len(prompts) else None
             results.append(self.predict(img, prompt=p))
         return results
+
+    def unload_model(self) -> None:
+        """Unloads model weights from memory and clears CUDA cache."""
+        pass

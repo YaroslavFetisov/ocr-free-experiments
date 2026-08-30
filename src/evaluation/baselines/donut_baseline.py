@@ -101,6 +101,20 @@ class DonutDocumentExtractor(BaseDocumentExtractor):
             else:
                 flat_result[str(k).lower().strip()] = str(v).strip()
 
+        del pixel_values, decoder_input_ids, outputs, gen_tokens
         return flat_result
+
+    def unload_model(self) -> None:
+        """Unloads Donut model from GPU memory."""
+        if self.model is not None:
+            del self.model
+            self.model = None
+        if self.processor is not None:
+            del self.processor
+            self.processor = None
+        if _TORCH_AVAILABLE and torch.cuda.is_available():
+            import gc
+            gc.collect()
+            torch.cuda.empty_cache()
 
 

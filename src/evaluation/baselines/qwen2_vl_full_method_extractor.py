@@ -86,6 +86,7 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
                     )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+            self.model.config.use_cache = True
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         if getattr(self, "_load_failed", False):
@@ -99,7 +100,6 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
                 self._load_error = str(e)
                 raise RuntimeError(f"Failed to load Qwen2-VL GeoLoss model: {e}") from e
 
-
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
             '["company", "date", "address", "total"].'
@@ -112,7 +112,12 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
         inputs = {k: v.to(self.device) for k, v in inputs.items()}
 
         with torch.no_grad():
-            generated_ids = self.model.generate(**inputs, max_new_tokens=256, do_sample=False, temperature=0.0)
+            generated_ids = self.model.generate(
+                **inputs,
+                max_new_tokens=160,
+                do_sample=False,
+                eos_token_id=[151645, 151643]
+            )
 
         generated_ids_trimmed = [
             out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs["input_ids"], generated_ids)
@@ -120,7 +125,21 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
         response_text = self.processor.batch_decode(
             generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
         )[0]
+        del inputs, generated_ids, generated_ids_trimmed
         return extract_json_from_response(response_text)
+
+    def unload_model(self) -> None:
+        """Completely tears down model weights and frees CUDA memory."""
+        if self.model is not None:
+            del self.model
+            self.model = None
+        if self.processor is not None:
+            del self.processor
+            self.processor = None
+        if _TORCH_AVAILABLE and torch.cuda.is_available():
+            import gc
+            gc.collect()
+            torch.cuda.empty_cache()
 
 
 class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
@@ -186,6 +205,7 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
                     )
                 self.model = PeftModel.from_pretrained(self.model, self.adapter_path)
             self.model.eval()
+            self.model.config.use_cache = True
 
     def predict(self, image: Image.Image, prompt: Optional[str] = None) -> Dict[str, Any]:
         if getattr(self, "_load_failed", False):
@@ -199,8 +219,6 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
                 self._load_error = str(e)
                 raise RuntimeError(f"Failed to load Qwen2-VL Full Method model: {e}") from e
 
-
-
         default_prompt = (
             "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
             '["company", "date", "address", "total"].'
@@ -213,7 +231,12 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
         inputs = {k: v.to(self.device) for k, v in inputs.items()}
 
         with torch.no_grad():
-            generated_ids = self.model.generate(**inputs, max_new_tokens=256, do_sample=False, temperature=0.0)
+            generated_ids = self.model.generate(
+                **inputs,
+                max_new_tokens=160,
+                do_sample=False,
+                eos_token_id=[151645, 151643]
+            )
 
         generated_ids_trimmed = [
             out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs["input_ids"], generated_ids)
@@ -221,5 +244,19 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
         response_text = self.processor.batch_decode(
             generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
         )[0]
+        del inputs, generated_ids, generated_ids_trimmed
         return extract_json_from_response(response_text)
+
+    def unload_model(self) -> None:
+        """Completely tears down model weights and frees CUDA memory."""
+        if self.model is not None:
+            del self.model
+            self.model = None
+        if self.processor is not None:
+            del self.processor
+            self.processor = None
+        if _TORCH_AVAILABLE and torch.cuda.is_available():
+            import gc
+            gc.collect()
+            torch.cuda.empty_cache()
 
