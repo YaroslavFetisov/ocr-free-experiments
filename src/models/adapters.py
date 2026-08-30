@@ -216,13 +216,14 @@ def verify_gradient_flow(
 
     norms = []
     for name, param in model.named_parameters():
-        if param.requires_grad:
+        if getattr(param, "requires_grad", False):
             grad_stats["total_trainable_tensors"] += 1
-            if param.grad is not None:
+            p_grad = getattr(param, "grad", None)
+            if p_grad is not None:
                 grad_stats["tensors_with_grad"] += 1
-                g_norm = param.grad.detach().norm(2).item()
+                g_norm = p_grad.detach().norm(2).item() if hasattr(p_grad, "detach") else 0.0
                 norms.append(g_norm)
-                if target_projector_keyword in name:
+                if target_projector_keyword and target_projector_keyword in name:
                     grad_stats["projector_tensors_with_grad"] += 1
             else:
                 grad_stats["all_gradients_valid"] = False

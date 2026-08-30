@@ -95,6 +95,15 @@ class TestStage3CrossModal(unittest.TestCase):
         self.assertEqual(audit["projector_trainable_params"], 4000)
         self.assertTrue(audit["vision_backbone_frozen"])
 
+        # Test with target_projector_keyword=None (Standard LoRA / Ablation B)
+        audit_none = verify_trainable_parameters(mock_model, target_projector_keyword=None, strict=False)
+        self.assertEqual(audit_none["total_params"], 70000)
+        self.assertFalse(audit_none["projector_is_active"])
+
+        # Test verify_gradient_flow with target_projector_keyword=None
+        grad_flow_none = verify_gradient_flow(mock_model, target_projector_keyword=None)
+        self.assertIsInstance(grad_flow_none, dict)
+
     def test_model_screening_execution(self):
         out_path = "results/test_screening_report.json"
         res = run_model_screening(output_path=out_path, pilot_samples_count=20)
