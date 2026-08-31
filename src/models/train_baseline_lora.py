@@ -83,20 +83,30 @@ def train_baseline_lora(
     print(f"=== Starting Qwen2-VL Standard LoRA Baseline Training ===")
     print(f"Device: {device}, Epochs: {epochs}, Effective Batch Size: {batch_size * gradient_accumulation_steps}")
 
-    # 1. Load SROIE clean training dataset (Fail-Fast: strictly real dataset)
+    # 1. Load SROIE dataset with deterministic 90/10 hold-out split
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
     if sroie_data_dir and os.path.exists(sroie_data_dir):
-        train_samples = sroie_parser.parse_from_local(sroie_data_dir)
-        print(f"Loaded {len(train_samples)} training samples from local directory: {sroie_data_dir}")
+        all_samples = sroie_parser.parse_from_local(sroie_data_dir)
+        print(f"Loaded {len(all_samples)} samples from local directory: {sroie_data_dir}")
     else:
         try:
-            train_samples = sroie_parser.parse_from_huggingface(split="train")
-            print(f"Loaded {len(train_samples)} training samples from Hugging Face SROIE.")
+            all_samples = sroie_parser.parse_from_huggingface(split="train")
+            print(f"Loaded {len(all_samples)} samples from Hugging Face SROIE.")
         except Exception as e:
             raise RuntimeError(
                 f"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. "
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
+
+    import random
+    rng = random.Random(42)
+    indices = list(range(len(all_samples)))
+    rng.shuffle(indices)
+    val_size = max(1, int(len(all_samples) * 0.10))
+    val_indices = set(indices[:val_size])
+    train_samples = [all_samples[i] for i in range(len(all_samples)) if i not in val_indices]
+    val_samples = [all_samples[i] for i in range(len(all_samples)) if i in val_indices]
+    print(f"[DATA] Split: {len(train_samples)} Train (Augmented L0-L3) | {len(val_samples)} Hold-Out Val (Clean L0)")
 
     # 2. Setup AutoProcessor (768x768 = 589824 for unified resolution benchmark)
     processor = AutoProcessor.from_pretrained(
@@ -107,13 +117,20 @@ def train_baseline_lora(
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"
 
-    # 3. Setup Dataset and DataLoader
-    train_dataset = MultimodalDocumentDataset(train_samples)
+    # 3. Setup Datasets (Train with random online degradation augmentation; Val clean L0)
+    train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
+    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level=None, seed=42)
     collator = DocumentDataCollator(processor=processor, max_length=max_length)
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,
+        collate_fn=collator
+    )
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=batch_size,
+        shuffle=False,
         collate_fn=collator
     )
 
@@ -173,7 +190,6 @@ def train_baseline_lora(
             weight_decay=0.01
         )
 
-
     total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
     warmup_steps = int(total_steps * 0.05)
     scheduler = get_cosine_schedule_with_warmup(
@@ -182,12 +198,14 @@ def train_baseline_lora(
         num_training_steps=total_steps
     )
 
-
-    # 7. Training Loop
+    # 7. Training Loop with Epoch Validation & Best Checkpoint Tracking
     peft_model.train()
     print(f"Total optimization steps: {total_steps}, Warmup steps: {warmup_steps}")
 
     step_count = 0
+    best_val_loss = float("inf")
+    best_epoch = 1
+
     for epoch in range(1, epochs + 1):
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
@@ -245,19 +263,58 @@ def train_baseline_lora(
                 pbar.set_postfix({"loss": f"{step_loss:.4f}"})
 
         epoch_loss = running_loss / len(train_loader)
+        
+        # Validation on clean hold-out set
+        peft_model.eval()
+        val_loss_accum = 0.0
+        with torch.no_grad():
+            for v_batch in val_loader:
+                v_ids = v_batch["input_ids"].to(device)
+                v_mask = v_batch["attention_mask"].to(device)
+                v_lbls = v_batch["labels"].to(device)
+                v_pix = v_batch["pixel_values"].to(device)
+                v_grid = v_batch.get("image_grid_thw")
+                if v_grid is not None:
+                    v_grid = v_grid.to(device)
+                v_out = peft_model(
+                    input_ids=v_ids,
+                    attention_mask=v_mask,
+                    labels=v_lbls,
+                    pixel_values=v_pix,
+                    image_grid_thw=v_grid
+                )
+                val_loss_accum += float(v_out.loss.item())
+                del v_out, v_ids, v_mask, v_lbls, v_pix
+                if v_grid is not None:
+                    del v_grid
+        val_loss = val_loss_accum / max(1, len(val_loader))
+        peft_model.train()
+
         peak_alloc = torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
         peak_res = torch.cuda.max_memory_reserved() / (1024**3) if torch.cuda.is_available() else 0.0
-        print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f} | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
+        print(f"Epoch {epoch}/{epochs} - Train Loss: {epoch_loss:.4f} | Val Loss: {val_loss:.4f} | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
+
+        # Save best model checkpoint based on validation loss
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_epoch = epoch
+            peft_model.save_pretrained(output_dir)
+            processor.save_pretrained(output_dir)
+            print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f} at Epoch {epoch})")
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    # 8. Save Trained Adapters
-    peft_model.save_pretrained(output_dir)
-    processor.save_pretrained(output_dir)
-    print(f"\n[SUCCESS] Standard LoRA baseline weights saved to: {output_dir}")
+    print(f"\n[SUCCESS] Baseline training completed. Best checkpoint was from Epoch {best_epoch} with Val Loss: {best_val_loss:.4f}")
 
-    # 9. Clean up GPU Memory and Teardown
-    del peft_model, model, optimizer, scheduler, train_loader, train_dataset
+    # 8. Clean up GPU Memory and Teardown
+    try:
+        from accelerate.hooks import remove_hook_from_module
+        for module in peft_model.modules():
+            remove_hook_from_module(module, recurse=False)
+    except Exception:
+        pass
+    del peft_model, model, optimizer, scheduler, train_loader, val_loader, train_dataset, val_dataset
     import gc
     gc.collect()
     if torch.cuda.is_available():

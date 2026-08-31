@@ -152,18 +152,28 @@ def train_full_method_with_geometry_loss(
     print(f"=== Starting Qwen2-VL Full Method Training with Geometry Loss ===")
     print(f"Device: {device}, Epochs: {epochs}, Lambda Max: {lambda_max}, Warmup Epochs: {e_warmup}")
 
-    # 1. Load dataset
+    # 1. Load dataset with deterministic 90/10 hold-out split
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
     if sroie_data_dir and os.path.exists(sroie_data_dir):
-        train_samples = sroie_parser.parse_from_local(sroie_data_dir)
+        all_samples = sroie_parser.parse_from_local(sroie_data_dir)
     else:
         try:
-            train_samples = sroie_parser.parse_from_huggingface(split="train")
+            all_samples = sroie_parser.parse_from_huggingface(split="train")
         except Exception as e:
             raise RuntimeError(
                 f"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. "
                 f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
             ) from e
+
+    import random
+    rng = random.Random(42)
+    indices = list(range(len(all_samples)))
+    rng.shuffle(indices)
+    val_size = max(1, int(len(all_samples) * 0.10))
+    val_indices = set(indices[:val_size])
+    train_samples = [all_samples[i] for i in range(len(all_samples)) if i not in val_indices]
+    val_samples = [all_samples[i] for i in range(len(all_samples)) if i in val_indices]
+    print(f"[DATA] Split: {len(train_samples)} Train (Augmented L0-L3) | {len(val_samples)} Hold-Out Val (Clean L0)")
 
     # 2. Setup AutoProcessor (768x768 = 589824 for unified resolution benchmark)
     processor = AutoProcessor.from_pretrained(
@@ -174,13 +184,20 @@ def train_full_method_with_geometry_loss(
     if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
         processor.tokenizer.padding_side = "right"
 
-    # 3. Setup Dataset and DataLoader
-    train_dataset = MultimodalDocumentDataset(train_samples)
+    # 3. Setup Datasets (Train with random online degradation augmentation; Val clean L0)
+    train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
+    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level=None, seed=42)
     collator = DocumentDataCollator(processor=processor, max_length=max_length)
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=True,
+        collate_fn=collator
+    )
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=batch_size,
+        shuffle=False,
         collate_fn=collator
     )
 
@@ -203,7 +220,7 @@ def train_full_method_with_geometry_loss(
     )
     model.config.use_cache = False
 
-    # 5. Attach LoRA (Targeted Cross-Modal or Standard Language-only) & Initialize Spatial Grounding Head
+    # 5. Attach LoRA Config
     if use_targeted_lora:
         lora_config = get_targeted_cross_modal_lora_config(
             r=lora_r,
@@ -217,14 +234,12 @@ def train_full_method_with_geometry_loss(
             lora_dropout=lora_dropout,
             target_modules=["q_proj", "v_proj", "k_proj", "o_proj"]
         )
+
     peft_model = prepare_model_for_qlora(model, lora_config)
 
-    # Verify Parameter Isolation
-    param_audit = verify_trainable_parameters(
-        peft_model,
-        target_projector_keyword="visual.merger" if use_targeted_lora else None,
-        strict=False
-    )
+    # Parameter Isolation Audit
+    target_kw = "visual.merger" if use_targeted_lora else None
+    param_audit = verify_trainable_parameters(peft_model, target_projector_keyword=target_kw, strict=False)
     tot_p = param_audit.get("total_params", param_audit.get("total_parameters", 0))
     trn_p = param_audit.get("trainable_params", param_audit.get("trainable_parameters", 0))
     trn_pct = param_audit.get("trainable_percentage", param_audit.get("trainable_pct", 0.0))
@@ -235,7 +250,6 @@ def train_full_method_with_geometry_loss(
     print(f"[AUDIT] Projector Trainable: {proj_trn}")
     print(f"[AUDIT] Vision Backbone Frozen: {vis_frz}")
 
-    # Wrap frozen vision blocks in no_grad to eliminate activation memory graphs
     raw_visual = peft_model.base_model.model.visual if hasattr(peft_model, "base_model") else model.visual
     if use_targeted_lora:
         def selective_no_grad_visual_fwd(hidden_states, grid_thw):
@@ -285,7 +299,7 @@ def train_full_method_with_geometry_loss(
         num_training_steps=total_steps
     )
 
-    # 7. Training Loop
+    # 7. Training Loop with Epoch Validation & Best Checkpoint Tracking
     peft_model.train()
     bbox_head.train()
     print(f"Total optimization steps: {total_steps}, Warmup steps: {warmup_steps}")
@@ -293,6 +307,8 @@ def train_full_method_with_geometry_loss(
     step_count = 0
     epoch_losses = []
     max_observed_grad_norm = 0.0
+    best_val_loss = float("inf")
+    best_epoch = 1
 
     for epoch in range(1, epochs + 1):
         if torch.cuda.is_available():
@@ -390,21 +406,56 @@ def train_full_method_with_geometry_loss(
 
         epoch_loss = running_loss / len(train_loader)
         epoch_losses.append(epoch_loss)
+
+        # Validation on clean hold-out set
+        peft_model.eval()
+        bbox_head.eval()
+        val_loss_accum = 0.0
+        with torch.no_grad():
+            for v_batch in val_loader:
+                v_ids = v_batch["input_ids"].to(device)
+                v_mask = v_batch["attention_mask"].to(device)
+                v_lbls = v_batch["labels"].to(device)
+                v_pix = v_batch["pixel_values"].to(device)
+                v_grid = v_batch.get("image_grid_thw")
+                if v_grid is not None:
+                    v_grid = v_grid.to(device)
+                v_out = peft_model(
+                    input_ids=v_ids,
+                    attention_mask=v_mask,
+                    labels=v_lbls,
+                    pixel_values=v_pix,
+                    image_grid_thw=v_grid
+                )
+                val_loss_accum += float(v_out.loss.item())
+                del v_out, v_ids, v_mask, v_lbls, v_pix
+                if v_grid is not None:
+                    del v_grid
+        val_loss = val_loss_accum / max(1, len(val_loader))
+        peft_model.train()
+        bbox_head.train()
+
         peak_alloc = torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
         peak_res = torch.cuda.max_memory_reserved() / (1024**3) if torch.cuda.is_available() else 0.0
-        print(f"Epoch {epoch} finished - Mean Loss: {epoch_loss:.4f} (Max Grad Norm: {max_observed_grad_norm:.3f}) | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
+        print(f"Epoch {epoch}/{epochs} - Train Loss: {epoch_loss:.4f} | Val Loss: {val_loss:.4f} (Max Grad Norm: {max_observed_grad_norm:.3f}) | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
+
+        # Save best model checkpoint based on validation loss
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            best_epoch = epoch
+            peft_model.save_pretrained(output_dir)
+            processor.save_pretrained(output_dir)
+            torch.save(bbox_head.state_dict(), os.path.join(output_dir, "bbox_head.pt"))
+            print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f} at Epoch {epoch})")
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
-
-
-    # 7. Save model, grounding head, and summary
-    peft_model.save_pretrained(output_dir)
-    processor.save_pretrained(output_dir)
-    torch.save(bbox_head.state_dict(), os.path.join(output_dir, "bbox_head.pt"))
 
     training_summary = {
         "model_name_or_path": model_name_or_path,
         "epochs": epochs,
+        "best_epoch": best_epoch,
+        "best_val_loss": best_val_loss,
         "effective_batch_size": batch_size * gradient_accumulation_steps,
         "learning_rate": learning_rate,
         "parameter_audit": param_audit,
@@ -423,8 +474,16 @@ def train_full_method_with_geometry_loss(
     with open(os.path.join(output_dir, "full_method_training_info.json"), "w", encoding="utf-8") as f:
         json.dump(training_summary, f, indent=2)
 
+    print(f"\n[SUCCESS] Training completed. Best checkpoint was from Epoch {best_epoch} with Val Loss: {best_val_loss:.4f}")
+
     # 8. Clean up GPU Memory and Teardown
-    del peft_model, model, bbox_head, optimizer, scheduler, train_loader, train_dataset
+    try:
+        from accelerate.hooks import remove_hook_from_module
+        for module in peft_model.modules():
+            remove_hook_from_module(module, recurse=False)
+    except Exception:
+        pass
+    del peft_model, model, bbox_head, optimizer, scheduler, train_loader, val_loader, train_dataset, val_dataset
     import gc
     gc.collect()
     if torch.cuda.is_available():
