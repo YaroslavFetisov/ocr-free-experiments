@@ -310,6 +310,8 @@ def train_full_method_with_geometry_loss(
     best_epoch = 1
 
     for epoch in range(1, epochs + 1):
+        if hasattr(train_dataset, "set_epoch"):
+            train_dataset.set_epoch(epoch)
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         running_loss = 0.0

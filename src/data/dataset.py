@@ -44,6 +44,11 @@ class MultimodalDocumentDataset(Dataset):
         self.max_pixels = max_pixels
         self.min_pixels = min_pixels
         self.seed = seed
+        self.epoch = 0
+
+    def set_epoch(self, epoch: int) -> None:
+        """Sets the current training epoch to dynamically vary augmentations while preserving 100% determinism."""
+        self.epoch = epoch
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -66,10 +71,12 @@ class MultimodalDocumentDataset(Dataset):
         # Apply degradation if requested
         if self.degradation_level is not None:
             if str(self.degradation_level).lower() == "random":
-                # Dynamic random online augmentation during training across realistic distortions L0..L3
+                # Dynamic random online augmentation across realistic distortions L0..L3
+                # Guaranteed 100% deterministic reproducibility based on seed, epoch, and sample index
                 training_levels = [DegradationLevel.L0, DegradationLevel.L1, DegradationLevel.L2, DegradationLevel.L3]
-                chosen_level = random.choice(training_levels)
-                item_seed = random.randint(0, 1000000)
+                item_seed = (int(self.seed) * 1000003 + int(self.epoch) * 10007 + int(idx)) & 0x7FFFFFFF
+                local_rng = random.Random(item_seed)
+                chosen_level = local_rng.choice(training_levels)
             else:
                 chosen_level = self.degradation_level
                 item_seed = self.seed + idx
