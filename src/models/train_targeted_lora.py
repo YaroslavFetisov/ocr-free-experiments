@@ -69,10 +69,10 @@ def train_targeted_cross_modal_lora(
     epochs: int = 6,
     batch_size: int = 1,
     gradient_accumulation_steps: int = 4,  # Effective batch size = 4
-    learning_rate: float = 2e-4,
+    learning_rate: float = 1e-4,
     lora_r: int = 16,
     lora_alpha: int = 32,
-    lora_dropout: float = 0.05,
+    lora_dropout: float = 0.10,
     max_length: int = 1024,
     max_grad_norm: float = 1.0,
     dry_run: bool = False,
@@ -431,13 +431,6 @@ def train_targeted_cross_modal_lora(
         print(f"[TEARDOWN] VRAM cleanly released. Remaining allocated: {torch.cuda.memory_allocated() / (1024**3):.2f} GB")
 
     return training_summary
-    import gc
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-        print(f"[TEARDOWN] VRAM cleanly released. Remaining allocated: {torch.cuda.memory_allocated() / (1024**3):.2f} GB")
-
-    return training_summary
 
 
 if __name__ == "__main__":
@@ -446,9 +439,10 @@ if __name__ == "__main__":
     parser.add_argument("--data_dir", type=str, default=None)
     parser.add_argument("--output_dir", type=str, default="results/checkpoints/qwen2_vl_targeted_cross_modal_lora")
     parser.add_argument("--epochs", type=int, default=6)
-    parser.add_argument("--batch_size", type=int, default=2)
-    parser.add_argument("--grad_accum", type=int, default=2)
-    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--grad_accum", type=int, default=4)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--dropout", type=float, default=0.10)
     parser.add_argument("--dry_run", action="store_true", help="Run dry run parameter verification")
 
     args = parser.parse_args()
@@ -460,5 +454,6 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
+        lora_dropout=args.dropout,
         dry_run=args.dry_run
     )

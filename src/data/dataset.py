@@ -7,6 +7,8 @@ import os
 from typing import List, Dict, Any, Optional, Union
 from PIL import Image
 
+import random
+
 try:
     import torch
     from torch.utils.data import Dataset
@@ -64,12 +66,14 @@ class MultimodalDocumentDataset(Dataset):
         # Apply degradation if requested
         if self.degradation_level is not None:
             if str(self.degradation_level).lower() == "random":
-                # Pick random level L0..L5 for data augmentation during training
-                chosen_level = list(DegradationLevel)[idx % len(DegradationLevel)]
+                # Dynamic random online augmentation during training across realistic distortions L0..L3
+                training_levels = [DegradationLevel.L0, DegradationLevel.L1, DegradationLevel.L2, DegradationLevel.L3]
+                chosen_level = random.choice(training_levels)
+                item_seed = random.randint(0, 1000000)
             else:
                 chosen_level = self.degradation_level
+                item_seed = self.seed + idx
             
-            item_seed = self.seed + idx
             image = apply_degradation(image, level=chosen_level, seed=item_seed)
 
         prompt_text = sample.get_prompt_text()

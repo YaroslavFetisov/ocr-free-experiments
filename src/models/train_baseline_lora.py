@@ -49,10 +49,10 @@ def train_baseline_lora(
     epochs: int = 6,
     batch_size: int = 1,
     gradient_accumulation_steps: int = 4,  # Effective batch size = 4
-    learning_rate: float = 2e-4,
+    learning_rate: float = 1e-4,
     lora_r: int = 16,
     lora_alpha: int = 32,
-    lora_dropout: float = 0.05,
+    lora_dropout: float = 0.10,
     max_length: int = 1024,
     dry_run: bool = False,
     device: Optional[str] = None
@@ -336,7 +336,8 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--batch_size", type=int, default=1)
     parser.add_argument("--grad_accum", type=int, default=4)
-    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--dropout", type=float, default=0.10)
     parser.add_argument("--dry_run", action="store_true", help="Run dry run verification")
 
     args = parser.parse_args()
@@ -348,5 +349,6 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
+        lora_dropout=args.dropout,
         dry_run=args.dry_run
     )

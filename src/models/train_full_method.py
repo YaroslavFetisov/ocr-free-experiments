@@ -74,20 +74,19 @@ except ImportError:
 
 
 def train_full_method_with_geometry_loss(
-
     model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
     sroie_data_dir: Optional[str] = None,
     output_dir: str = "results/checkpoints/qwen2_vl_full_method_geoloss",
     epochs: int = 6,
     batch_size: int = 1,
     gradient_accumulation_steps: int = 4,  # Effective batch size = 4
-    learning_rate: float = 2e-4,
+    learning_rate: float = 1e-4,
     lambda_max: float = 0.1,
     e_warmup: float = 2.0,
     mu_l1: float = 1.0,
     lora_r: int = 16,
     lora_alpha: int = 32,
-    lora_dropout: float = 0.05,
+    lora_dropout: float = 0.10,
     use_targeted_lora: bool = True,
     max_length: int = 1024,
     max_grad_norm: float = 1.0,
@@ -501,7 +500,8 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--batch_size", type=int, default=1)
     parser.add_argument("--grad_accum", type=int, default=4)
-    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--dropout", type=float, default=0.10)
     parser.add_argument("--lambda_max", type=float, default=0.1)
     parser.add_argument("--e_warmup", type=float, default=2.0)
     parser.add_argument("--standard_lora", action="store_true", help="Use standard language-only LoRA instead of Targeted Cross-Modal LoRA (for Ablation B)")
@@ -516,6 +516,7 @@ if __name__ == "__main__":
         batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
+        lora_dropout=args.dropout,
         lambda_max=args.lambda_max,
         e_warmup=args.e_warmup,
         use_targeted_lora=not args.standard_lora,
