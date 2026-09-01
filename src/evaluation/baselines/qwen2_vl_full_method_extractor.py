@@ -101,8 +101,8 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
                 raise RuntimeError(f"Failed to load Qwen2-VL GeoLoss model: {e}") from e
 
         default_prompt = (
-            "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
-            '["company", "date", "address", "total"].'
+            "You are an expert OCR-free Document AI engine. Analyze the provided document image and "
+            'extract the structured information strictly as a valid JSON object containing the keys: ["company", "date", "address", "total"].'
         )
         messages = [
             {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt or default_prompt}]}
@@ -231,8 +231,8 @@ class Qwen2VLFullMethodExtractor(BaseDocumentExtractor):
                 raise RuntimeError(f"Failed to load Qwen2-VL Full Method model: {e}") from e
 
         default_prompt = (
-            "You are an expert OCR-free Document AI engine. Extract the structured information strictly as a valid JSON object containing the keys: "
-            '["company", "date", "address", "total"].'
+            "You are an expert OCR-free Document AI engine. Analyze the provided document image and "
+            'extract the structured information strictly as a valid JSON object containing the keys: ["company", "date", "address", "total"].'
         )
         messages = [
             {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt or default_prompt}]}
