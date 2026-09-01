@@ -37,11 +37,15 @@ try:
     from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
     from src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
     from src.models.memory_utils import maybe_trim_cuda_cache
+    from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
+    from src.augmentations.degradations import apply_degradation
 except ImportError:
     from experiments.src.data.sroie_parser import SROIEParser
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
     from experiments.src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
     from experiments.src.models.memory_utils import maybe_trim_cuda_cache
+    from experiments.src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
+    from experiments.src.augmentations.degradations import apply_degradation
 
 
 def train_baseline_lora(
@@ -205,6 +209,7 @@ def train_baseline_lora(
     print(f"Total optimization steps: {total_steps}, Warmup steps: {warmup_steps}")
 
     step_count = 0
+    best_val_f1 = -1.0
     best_val_loss = float("inf")
     best_epoch = 1
 
@@ -267,7 +272,7 @@ def train_baseline_lora(
 
         epoch_loss = running_loss / len(train_loader)
         
-        # Validation on clean hold-out set
+        # Validation: 1) Fast NLL loss over val split, 2) Generative Entity F1 over stratified slice (20 samples)
         peft_model.eval()
         val_loss_accum = 0.0
         with torch.no_grad():
@@ -292,19 +297,56 @@ def train_baseline_lora(
                     del v_grid
                 maybe_trim_cuda_cache(v_idx)
         val_loss = val_loss_accum / max(1, len(val_loader))
+
+        # Stratified generative validation (5x L0, 5x L1, 5x L2, 5x L3)
+        gen_levels = ["L0", "L1", "L2", "L3"]
+        val_gen_slice = val_samples[:20]
+        gen_f1s = []
+        with torch.no_grad():
+            for g_idx, g_sample in enumerate(val_gen_slice):
+                g_level = gen_levels[g_idx % len(gen_levels)]
+                g_img = g_sample._pil_image if hasattr(g_sample, "_pil_image") and g_sample._pil_image else Image.open(g_sample.image_path)
+                if g_level == "L0":
+                    g_img = g_img.convert("RGB")
+                else:
+                    g_img = apply_degradation(g_img, level=g_level, seed=42 + g_idx)
+
+                prompt_text = g_sample.get_prompt_text()
+                messages = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt_text}]}]
+                text_prompt = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+                inp = processor(text=[text_prompt], images=[g_img], return_tensors="pt")
+                inp = {k: v.to(device) for k, v in inp.items()}
+                gen_ids = peft_model.generate(
+                    **inp,
+                    max_new_tokens=160,
+                    do_sample=False,
+                    eos_token_id=[151645, 151643]
+                )
+                inp_len = inp["input_ids"].shape[1]
+                raw_resp = processor.tokenizer.decode(gen_ids[0][inp_len:], skip_special_tokens=True)
+                pred_j = extract_json_from_response(raw_resp)
+                f1_res = calculate_entity_f1(pred_j, g_sample.target_json)
+                gen_f1s.append(f1_res["f1"])
+                del inp, gen_ids
+                if (g_idx + 1) % 5 == 0 and torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
+        val_gen_f1 = float(sum(gen_f1s) / max(1, len(gen_f1s)))
         peft_model.train()
 
         peak_alloc = torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
         peak_res = torch.cuda.max_memory_reserved() / (1024**3) if torch.cuda.is_available() else 0.0
-        print(f"Epoch {epoch}/{epochs} - Train Loss: {epoch_loss:.4f} | Val Loss: {val_loss:.4f} | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
+        print(f"Epoch {epoch}/{epochs} - Train Loss: {epoch_loss:.4f} | Val Loss: {val_loss:.4f} | Val Gen F1: {val_gen_f1:.4f} | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
 
-        # Save best model checkpoint based on validation loss
-        if val_loss < best_val_loss:
+        # Save best model checkpoint based on generative Entity F1 (with val_loss as tie-breaker)
+        is_better = (val_gen_f1 > best_val_f1 + 0.005) or (abs(val_gen_f1 - best_val_f1) <= 0.005 and val_loss < best_val_loss)
+        if is_better:
+            best_val_f1 = val_gen_f1
             best_val_loss = val_loss
             best_epoch = epoch
             peft_model.save_pretrained(output_dir)
             processor.save_pretrained(output_dir)
-            print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f} at Epoch {epoch})")
+            print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Gen F1: {best_val_f1:.4f}, Val Loss: {best_val_loss:.4f} at Epoch {epoch})")
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

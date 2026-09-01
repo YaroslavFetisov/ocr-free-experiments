@@ -20,7 +20,7 @@ except ImportError:
         pass
 
 from .schemas import DocumentSample
-from ..augmentations.degradations import apply_degradation, DegradationLevel
+from ..augmentations.degradations import apply_degradation, apply_clean_jitter, DegradationLevel
 
 
 class MultimodalDocumentDataset(Dataset):
@@ -77,11 +77,14 @@ class MultimodalDocumentDataset(Dataset):
                 item_seed = (int(self.seed) * 1000003 + int(self.epoch) * 10007 + int(idx)) & 0x7FFFFFFF
                 local_rng = random.Random(item_seed)
                 chosen_level = local_rng.choice(training_levels)
+                if chosen_level == DegradationLevel.L0:
+                    image = apply_clean_jitter(image, seed=item_seed)
+                else:
+                    image = apply_degradation(image, level=chosen_level, seed=item_seed)
             else:
                 chosen_level = self.degradation_level
                 item_seed = self.seed + idx
-            
-            image = apply_degradation(image, level=chosen_level, seed=item_seed)
+                image = apply_degradation(image, level=chosen_level, seed=item_seed)
 
         prompt_text = sample.get_prompt_text()
         target_text = sample.get_ground_truth_target_text()

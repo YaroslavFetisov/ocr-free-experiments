@@ -188,6 +188,37 @@ def apply_degradation(
     return _default_pipeline.apply(image, level, seed=seed)
 
 
+def apply_clean_jitter(
+    image: Union[Image.Image, np.ndarray],
+    seed: Optional[int] = None
+) -> Union[Image.Image, np.ndarray]:
+    """
+    Applies imperceptible photometric and sub-pixel affine jitter to clean L0 training images.
+    Preserves 100% document readability while destroying raw pixel memorization shortcuts.
+    """
+    is_pil = isinstance(image, Image.Image)
+    np_img = np.array(image.convert("RGB")) if is_pil else image.copy()
+
+    if seed is not None:
+        random.seed(seed)
+        np.random.seed(seed)
+        cv2.setRNGSeed(seed)
+
+    jitter = A.Compose([
+        A.ColorJitter(brightness=0.03, contrast=0.03, saturation=0.02, hue=0.01, p=1.0),
+        A.Affine(
+            scale=(0.995, 1.005),
+            translate_percent=(-0.005, 0.005),
+            rotate=(-1.0, 1.0),
+            border_mode=cv2.BORDER_CONSTANT,
+            fill=[255, 255, 255],
+            p=1.0
+        )
+    ])
+    transformed = jitter(image=np_img)["image"]
+    return Image.fromarray(transformed) if is_pil else transformed
+
+
 def get_degradation_pipeline(level: Union[DegradationLevel, str]) -> Optional[A.Compose]:
     """
     Returns the raw Albumentations Compose pipeline for integration into training transforms.

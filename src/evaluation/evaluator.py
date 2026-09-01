@@ -147,6 +147,9 @@ class DocumentEvaluator:
                 "macro_entity_f1": float(overall_f1),
                 "macro_anls": float(overall_anls),
                 "macro_ted_score": float(overall_ted),
+                "rdi_l3_f1": rdi_f1.get("rdi_l3", 100.0),
+                "rdi_in_distribution_f1": rdi_f1.get("in_distribution_mean_rdi", 100.0),
+                "rdi_out_of_distribution_f1": rdi_f1.get("out_of_distribution_mean_rdi", 100.0),
                 "mean_perturbed_rdi_f1": rdi_f1["mean_perturbed_rdi"]
             },
             "metrics_by_degradation_level": metrics_by_level,

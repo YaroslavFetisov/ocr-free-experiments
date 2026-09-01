@@ -297,11 +297,26 @@ def calculate_rdi(
         if perturbed_levels else 100.0
     )
 
+    in_dist_levels = [l for l in ["L1", "L2", "L3"] if l in rdi_by_level]
+    in_dist_rdi = (
+        sum(rdi_by_level[l] for l in in_dist_levels) / len(in_dist_levels)
+        if in_dist_levels else 100.0
+    )
+
+    ood_levels = [l for l in ["L4", "L5"] if l in rdi_by_level]
+    ood_rdi = (
+        sum(rdi_by_level[l] for l in ood_levels) / len(ood_levels)
+        if ood_levels else 100.0
+    )
+
     return {
         "base_level": base_level,
         "base_value": base_val,
         "rdi_by_level": rdi_by_level,
         "relative_drop_by_level": drop_by_level,
+        "rdi_l3": float(rdi_by_level.get("L3", 100.0)),
+        "in_distribution_mean_rdi": float(in_dist_rdi),
+        "out_of_distribution_mean_rdi": float(ood_rdi),
         "mean_perturbed_rdi": float(mean_rdi)
     }
 
