@@ -208,10 +208,9 @@ class DocumentEvaluator:
                 "anls_rdi": rdi_anls,
                 "ted_rdi": rdi_ted
             },
-            "seen_unseen_analysis": seen_unseen_analysis
+            "seen_unseen_analysis": seen_unseen_analysis,
+            "detailed_samples": detailed_samples
         }
-
-        return report
 
         return report
 
