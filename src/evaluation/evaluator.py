@@ -1,17 +1,13 @@
-"""
-Document AI Evaluator.
-Evaluates model predictions across the 6-level degradation benchmark (L0 - L5)
-and computes full robustness metric tables (F1, TED, ANLS, RDI).
-"""
-
 import os
 import json
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional, Union, Set
 from .metrics import (
     compute_document_sample_metrics,
     calculate_rdi,
-    extract_json_from_response
+    extract_json_from_response,
+    normalize_text_value
 )
+from .statistical_testing import compute_bootstrap_rdi_ci
 
 
 class DocumentEvaluator:
@@ -28,7 +24,8 @@ class DocumentEvaluator:
     def evaluate_predictions(
         self,
         predictions: List[Dict[str, Any]],
-        ground_truth: Optional[List[Dict[str, Any]]] = None
+        ground_truth: Optional[List[Dict[str, Any]]] = None,
+        seen_companies: Optional[Set[str]] = None
     ) -> Dict[str, Any]:
         """
         Evaluates a list of prediction records against ground truth.
@@ -44,7 +41,7 @@ class DocumentEvaluator:
                 gt_map[item["id"]] = item.get("target_json") or item.get("ground_truth", {})
 
         # Group per-sample metric records by degradation level
-        level_records: Dict[str, List[Dict[str, float]]] = {lvl: [] for lvl in self.DEGRADATION_LEVELS}
+        level_records: Dict[str, List[Dict[str, Any]]] = {lvl: [] for lvl in self.DEGRADATION_LEVELS}
         detailed_samples: List[Dict[str, Any]] = []
 
         for pred_item in predictions:
@@ -67,11 +64,29 @@ class DocumentEvaluator:
 
             # Compute metric scores for this document
             sample_metrics = compute_document_sample_metrics(pred_json, gt_json)
-            level_records[level].append(sample_metrics)
+            
+            # Determine seen / unseen company status
+            company_name = normalize_text_value(gt_json.get("company", ""))
+            is_seen = (company_name in seen_companies) if seen_companies is not None else None
+
+            sample_record = {
+                "sample_id": sample_id,
+                "degradation_level": level,
+                "company": company_name,
+                "is_seen_company": is_seen,
+                "entity_f1": sample_metrics["entity_f1"],
+                "entity_precision": sample_metrics["entity_precision"],
+                "entity_recall": sample_metrics["entity_recall"],
+                "entity_f1_exact": sample_metrics["entity_f1_exact"],
+                "anls": sample_metrics["anls"],
+                "ted_score": sample_metrics["ted_score"]
+            }
+            level_records[level].append(sample_record)
 
             detailed_samples.append({
                 "id": sample_id,
                 "degradation_level": level,
+                "is_seen_company": is_seen,
                 "predicted_json": pred_json,
                 "ground_truth_json": gt_json,
                 "metrics": sample_metrics
@@ -125,6 +140,40 @@ class DocumentEvaluator:
         rdi_f1 = calculate_rdi(f1_by_level, base_level="L0")
         rdi_anls = calculate_rdi(anls_by_level, base_level="L0")
         rdi_ted = calculate_rdi(ted_by_level, base_level="L0")
+        rdi_l3_ci = compute_bootstrap_rdi_ci(
+            [r for lvl_list in level_records.values() for r in lvl_list],
+            level_clean="L0",
+            level_degraded="L3"
+        )
+
+        # Seen vs Unseen Company Breakdown
+        seen_unseen_analysis = {}
+        if seen_companies is not None:
+            all_records = [r for lvl_list in level_records.values() for r in lvl_list]
+            seen_recs = [r for r in all_records if r["is_seen_company"] is True]
+            unseen_recs = [r for r in all_records if r["is_seen_company"] is False]
+
+            def _calc_subset_summary(sub_recs: List[Dict[str, Any]]) -> Dict[str, Any]:
+                if not sub_recs:
+                    return {"count": 0, "macro_entity_f1": 0.0, "f1_l0": 0.0, "f1_l3": 0.0, "rdi_l3": 0.0}
+                f1_mean = sum(r["entity_f1"] for r in sub_recs) / len(sub_recs)
+                l0_recs = [r["entity_f1"] for r in sub_recs if r["degradation_level"] == "L0"]
+                l3_recs = [r["entity_f1"] for r in sub_recs if r["degradation_level"] == "L3"]
+                f1_l0 = sum(l0_recs) / max(1, len(l0_recs)) if l0_recs else 0.0
+                f1_l3 = sum(l3_recs) / max(1, len(l3_recs)) if l3_recs else 0.0
+                rdi_l3 = (f1_l3 / f1_l0 * 100.0) if f1_l0 > 0 else 0.0
+                return {
+                    "count": len(sub_recs),
+                    "macro_entity_f1": float(f1_mean),
+                    "f1_l0": float(f1_l0),
+                    "f1_l3": float(f1_l3),
+                    "rdi_l3": float(rdi_l3)
+                }
+
+            seen_unseen_analysis = {
+                "seen_companies_summary": _calc_subset_summary(seen_recs),
+                "unseen_companies_summary": _calc_subset_summary(unseen_recs)
+            }
 
         # Global average across all evaluated samples
         total_eval_samples = len(detailed_samples)
@@ -148,6 +197,7 @@ class DocumentEvaluator:
                 "macro_anls": float(overall_anls),
                 "macro_ted_score": float(overall_ted),
                 "rdi_l3_f1": rdi_f1.get("rdi_l3", 100.0),
+                "rdi_l3_bootstrap_ci_95": [rdi_l3_ci["ci_lower_95"], rdi_l3_ci["ci_upper_95"]],
                 "rdi_in_distribution_f1": rdi_f1.get("in_distribution_mean_rdi", 100.0),
                 "rdi_out_of_distribution_f1": rdi_f1.get("out_of_distribution_mean_rdi", 100.0),
                 "mean_perturbed_rdi_f1": rdi_f1["mean_perturbed_rdi"]
@@ -157,8 +207,11 @@ class DocumentEvaluator:
                 "f1_rdi": rdi_f1,
                 "anls_rdi": rdi_anls,
                 "ted_rdi": rdi_ted
-            }
+            },
+            "seen_unseen_analysis": seen_unseen_analysis
         }
+
+        return report
 
         return report
 
