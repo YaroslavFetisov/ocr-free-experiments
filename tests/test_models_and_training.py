@@ -104,6 +104,26 @@ class TestMemoryUtils(unittest.TestCase):
             maybe_trim_cuda_cache(step_idx=2, every_n_steps=10, reserved_threshold_gb=6.5)
             mock_empty.assert_called_once()
 
+    def test_defaults_do_not_fire_during_healthy_training(self):
+        """
+        With roundup_power2_divisions/garbage_collection_threshold configured, healthy training
+        plateaus near 9.3GB reserved. The helper is an emergency backstop only -- firing at that
+        level would release the cached blocks the allocator config relies on for reuse.
+        """
+        with mock.patch.object(torch.cuda, "is_available", return_value=True), \
+             mock.patch.object(torch.cuda, "memory_reserved", return_value=int(9.3 * (1024 ** 3))), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            for step in range(150):
+                maybe_trim_cuda_cache(step)
+            mock_empty.assert_not_called()
+
+    def test_defaults_fire_on_runaway_reserved_memory(self):
+        with mock.patch.object(torch.cuda, "is_available", return_value=True), \
+             mock.patch.object(torch.cuda, "memory_reserved", return_value=int(11.5 * (1024 ** 3))), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            maybe_trim_cuda_cache(step_idx=3)
+            mock_empty.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
