@@ -5,6 +5,9 @@ Unit tests for Model Adapters and Training Pipeline (Stage 2 & Stage 3 setup).
 import os
 import sys
 import unittest
+from unittest import mock
+
+import torch
 
 _this_dir = os.path.dirname(os.path.abspath(__file__))
 _exp_dir = os.path.abspath(os.path.join(_this_dir, ".."))
@@ -19,12 +22,14 @@ try:
         get_targeted_cross_modal_lora_config
     )
     from src.models.train_baseline_lora import train_baseline_lora
+    from src.models.memory_utils import maybe_trim_cuda_cache
 except ImportError:
     from experiments.src.models.adapters import (
         get_standard_lora_config,
         get_targeted_cross_modal_lora_config
     )
     from experiments.src.models.train_baseline_lora import train_baseline_lora
+    from experiments.src.models.memory_utils import maybe_trim_cuda_cache
 
 
 class TestModelAdaptersAndTraining(unittest.TestCase):
@@ -62,6 +67,42 @@ class TestModelAdaptersAndTraining(unittest.TestCase):
         )
         self.assertEqual(res, out_dir)
         self.assertTrue(os.path.exists(out_dir))
+
+
+class TestMemoryUtils(unittest.TestCase):
+    """
+    Unit tests for the shared maybe_trim_cuda_cache() helper (src/models/memory_utils.py),
+    which centralizes the periodic VRAM-trimming logic previously duplicated across
+    all training and validation loops in train_baseline_lora.py, train_targeted_lora.py,
+    and train_full_method.py.
+    """
+
+    def test_no_op_when_cuda_unavailable(self):
+        with mock.patch.object(torch.cuda, "is_available", return_value=False), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            maybe_trim_cuda_cache(step_idx=9, every_n_steps=10)
+            mock_empty.assert_not_called()
+
+    def test_trims_on_periodic_step(self):
+        with mock.patch.object(torch.cuda, "is_available", return_value=True), \
+             mock.patch.object(torch.cuda, "memory_reserved", return_value=1 * (1024 ** 3)), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            maybe_trim_cuda_cache(step_idx=9, every_n_steps=10)  # (9+1) % 10 == 0
+            mock_empty.assert_called_once()
+
+    def test_no_trim_between_periodic_steps_under_threshold(self):
+        with mock.patch.object(torch.cuda, "is_available", return_value=True), \
+             mock.patch.object(torch.cuda, "memory_reserved", return_value=1 * (1024 ** 3)), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            maybe_trim_cuda_cache(step_idx=3, every_n_steps=10)  # (3+1) % 10 != 0
+            mock_empty.assert_not_called()
+
+    def test_trims_when_reserved_exceeds_threshold(self):
+        with mock.patch.object(torch.cuda, "is_available", return_value=True), \
+             mock.patch.object(torch.cuda, "memory_reserved", return_value=7 * (1024 ** 3)), \
+             mock.patch.object(torch.cuda, "empty_cache") as mock_empty:
+            maybe_trim_cuda_cache(step_idx=2, every_n_steps=10, reserved_threshold_gb=6.5)
+            mock_empty.assert_called_once()
 
 
 if __name__ == "__main__":

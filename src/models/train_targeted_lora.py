@@ -51,6 +51,7 @@ try:
         verify_trainable_parameters,
         verify_gradient_flow
     )
+    from src.models.memory_utils import maybe_trim_cuda_cache
 except ImportError:
     from experiments.src.data.sroie_parser import SROIEParser
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
@@ -60,6 +61,7 @@ except ImportError:
         verify_trainable_parameters,
         verify_gradient_flow
     )
+    from experiments.src.models.memory_utils import maybe_trim_cuda_cache
 
 
 def train_targeted_cross_modal_lora(
@@ -339,8 +341,7 @@ def train_targeted_cross_modal_lora(
                 optimizer.zero_grad()
                 step_count += 1
 
-            if torch.cuda.is_available() and (torch.cuda.memory_reserved() > 6.5 * (1024**3) or (batch_idx + 1) % 10 == 0):
-                torch.cuda.empty_cache()
+            maybe_trim_cuda_cache(batch_idx)
 
             if torch.cuda.is_available():
                 alloc_gb = torch.cuda.memory_allocated() / (1024**3)
@@ -362,7 +363,7 @@ def train_targeted_cross_modal_lora(
         peft_model.eval()
         val_loss_accum = 0.0
         with torch.no_grad():
-            for v_batch in val_loader:
+            for v_idx, v_batch in enumerate(val_loader):
                 v_ids = v_batch["input_ids"].to(device)
                 v_mask = v_batch["attention_mask"].to(device)
                 v_lbls = v_batch["labels"].to(device)
@@ -381,6 +382,7 @@ def train_targeted_cross_modal_lora(
                 del v_out, v_ids, v_mask, v_lbls, v_pix
                 if v_grid is not None:
                     del v_grid
+                maybe_trim_cuda_cache(v_idx)
         val_loss = val_loss_accum / max(1, len(val_loader))
         peft_model.train()
 
