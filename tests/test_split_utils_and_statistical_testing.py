@@ -96,21 +96,44 @@ class TestStatisticalTesting:
             method_records.append({"sample_id": f"doc_{i}", "degradation_level": "L3", "entity_f1": 0.70})
 
         res = compute_paired_wilcoxon_test(baseline_records, method_records, level_clean="L0", level_degraded="L3")
-        assert res["n_samples"] == 30
+        assert res["n_paired_total"] == 30
+        assert res["effective_n"] == 30
+        assert res["n_ties"] == 0
         assert res["mean_baseline_drop"] == pytest.approx(0.60, abs=1e-3)
         assert res["mean_method_drop"] == pytest.approx(-0.50, abs=1e-3)
         assert res["drop_reduction"] == pytest.approx(1.10, abs=1e-3)
         assert res["significant_at_01"] is True
         assert res["p_value"] < 0.001
 
-    def test_paired_wilcoxon_identical_models(self):
+    def test_paired_wilcoxon_identical_models_with_ties(self):
         records = []
         for i in range(20):
             records.append({"sample_id": f"doc_{i}", "degradation_level": "L0", "entity_f1": 0.70})
             records.append({"sample_id": f"doc_{i}", "degradation_level": "L3", "entity_f1": 0.50})
 
         res = compute_paired_wilcoxon_test(records, records, level_clean="L0", level_degraded="L3")
-        assert res["n_samples"] == 20
+        assert res["n_paired_total"] == 20
+        assert res["n_ties"] == 20
+        assert res["effective_n"] == 0
         assert res["drop_reduction"] == 0.0
         assert res["p_value"] == 1.0
         assert res["significant_at_01"] is False
+
+    def test_paired_wilcoxon_nested_evaluator_schema_compatibility(self):
+        # DocumentEvaluator detailed_samples schema: {"id": ..., "metrics": {"entity_f1": ...}}
+        b_detailed = []
+        m_detailed = []
+        for i in range(25):
+            b_detailed.append({"id": f"rec_{i}", "degradation_level": "L0", "metrics": {"entity_f1": 0.85}})
+            b_detailed.append({"id": f"rec_{i}", "degradation_level": "L3", "metrics": {"entity_f1": 0.35}})
+
+            m_detailed.append({"id": f"rec_{i}", "degradation_level": "L0", "metrics": {"entity_f1": 0.85}})
+            m_detailed.append({"id": f"rec_{i}", "degradation_level": "L3", "metrics": {"entity_f1": 0.75}})
+
+        res = compute_paired_wilcoxon_test(b_detailed, m_detailed, level_clean="L0", level_degraded="L3")
+        assert res["n_paired_total"] == 25
+        assert res["effective_n"] == 25
+        assert res["mean_baseline_drop"] == pytest.approx(0.50, abs=1e-3)
+        assert res["mean_method_drop"] == pytest.approx(0.10, abs=1e-3)
+        assert res["drop_reduction"] == pytest.approx(0.40, abs=1e-3)
+        assert res["significant_at_01"] is True

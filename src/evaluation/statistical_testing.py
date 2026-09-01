@@ -58,7 +58,10 @@ def compute_paired_wilcoxon_test(
             "drop_reduction": 0.0,
             "significant_at_01": False,
             "significant_at_05": False,
-            "n_samples": 0
+            "n_paired_total": 0,
+            "n_non_zero_diffs": 0,
+            "n_ties": 0,
+            "effective_n": 0
         }
 
     baseline_drops = []
@@ -92,7 +95,10 @@ def compute_paired_wilcoxon_test(
             "drop_reduction": float(np.mean(baseline_drops) - np.mean(method_drops)),
             "significant_at_01": False,
             "significant_at_05": False,
-            "n_samples": len(common_ids)
+            "n_paired_total": len(common_ids),
+            "n_non_zero_diffs": 0,
+            "n_ties": len(common_ids),
+            "effective_n": 0
         }
 
     stat, p_val = wilcoxon(baseline_drops, method_drops, alternative="greater")
@@ -105,7 +111,10 @@ def compute_paired_wilcoxon_test(
         "drop_reduction": float(np.mean(baseline_drops) - np.mean(method_drops)),
         "significant_at_01": bool(p_val < 0.01),
         "significant_at_05": bool(p_val < 0.05),
-        "n_samples": len(common_ids)
+        "n_paired_total": len(common_ids),
+        "n_non_zero_diffs": int(len(non_zero_diffs)),
+        "n_ties": int(len(common_ids) - len(non_zero_diffs)),
+        "effective_n": int(len(non_zero_diffs))
     }
 
 
