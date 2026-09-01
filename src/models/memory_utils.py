@@ -1,15 +1,15 @@
 """
 Shared CUDA memory management helper for training and validation loops.
 
-Root-cause fix for VRAM fragmentation lives in PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-(set once in the training notebook's environment setup), which lets the caching allocator grow
-virtual memory segments instead of hoarding disjoint fixed-size blocks when tensor shapes vary
-step to step (Qwen2-VL's dynamic image resolution + online degradation augmentation mean every
-step's activation tensors are a different shape). This helper is the defensive backstop on top
-of that: previously this exact threshold check was copy-pasted into 6 places (3 training scripts
-x train loop + validation loop each), so a fix applied to one loop silently never reached the
-others -- most recently the validation loop, added after the last VRAM fix round, shipped with
-none of this at all.
+Qwen2-VL's dynamic image resolution plus online degradation augmentation mean every step's
+activation tensors are a different shape, which fragments PyTorch's caching allocator (peak
+reserved memory observed at 2x+ the physical 12GB card). PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+would address this at the root but is NOT supported on the official Windows PyTorch build (silently
+ignored with a UserWarning as of torch 2.5.1+cu121) -- max_split_size_mb:128 is the config that
+actually takes effect here. This helper is the periodic/threshold defensive backstop on top of
+that: previously this exact check was copy-pasted into 6 places (3 training scripts x train loop
++ validation loop each), so a fix applied to one loop silently never reached the others -- most
+recently the validation loop, added after the last VRAM fix round, shipped with none of this at all.
 """
 
 import torch
