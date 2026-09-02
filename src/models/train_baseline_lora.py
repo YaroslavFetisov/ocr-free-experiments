@@ -91,7 +91,7 @@ def train_baseline_lora(
     print(f"=== Starting Qwen2-VL Standard LoRA Baseline Training ===")
     print(f"Device: {device}, Epochs: {epochs}, Effective Batch Size: {batch_size * gradient_accumulation_steps}")
 
-    # 1. Load SROIE dataset with deterministic 90/10 hold-out split
+    # 1. Load SROIE dataset with deterministic stratified grouped hold-out split
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
     if sroie_data_dir and os.path.exists(sroie_data_dir):
         all_samples = sroie_parser.parse_from_local(sroie_data_dir)

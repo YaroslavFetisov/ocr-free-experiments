@@ -159,7 +159,7 @@ def train_full_method_with_geometry_loss(
     print(f"=== Starting Qwen2-VL Full Method Training with Geometry Loss ===")
     print(f"Device: {device}, Epochs: {epochs}, Lambda Max: {lambda_max}, Warmup Epochs: {e_warmup}")
 
-    # 1. Load dataset with deterministic 90/10 hold-out split
+    # 1. Load dataset with deterministic stratified grouped hold-out split
     sroie_parser = SROIEParser(data_dir=sroie_data_dir)
     if sroie_data_dir and os.path.exists(sroie_data_dir):
         all_samples = sroie_parser.parse_from_local(sroie_data_dir)

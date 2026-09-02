@@ -153,6 +153,21 @@ def train_targeted_cross_modal_lora(
     print(f"=== Starting Qwen2-VL Targeted Cross-Modal LoRA Training (Stage 3) ===")
     print(f"Device: {device}, Epochs: {epochs}, Effective Batch Size: {batch_size * gradient_accumulation_steps}")
 
+    # 1. Load SROIE dataset with deterministic stratified grouped hold-out split
+    sroie_parser = SROIEParser(data_dir=sroie_data_dir)
+    if sroie_data_dir and os.path.exists(sroie_data_dir):
+        all_samples = sroie_parser.parse_from_local(sroie_data_dir)
+        print(f"Loaded {len(all_samples)} samples from local directory: {sroie_data_dir}")
+    else:
+        try:
+            all_samples = sroie_parser.parse_from_huggingface(split="train")
+            print(f"Loaded {len(all_samples)} samples from Hugging Face SROIE.")
+        except Exception as e:
+            raise RuntimeError(
+                f"Failed to load real SROIE training dataset from Hugging Face Hub: {e}. "
+                f"Ensure internet connectivity or provide a valid local path to --sroie_data_dir."
+            ) from e
+
     train_samples, val_samples, seen_companies = create_stratified_grouped_split(
         all_samples,
         val_ratio=0.15,
