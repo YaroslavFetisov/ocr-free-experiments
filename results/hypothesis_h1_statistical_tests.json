@@ -1,0 +1,73 @@
+{
+  "Primary H1: Full Method vs Standard LoRA": {
+    "statistic": 242.5,
+    "p_value": 0.9574496475608658,
+    "mean_baseline_drop": -0.14023809523809525,
+    "mean_method_drop": -0.11666666666666667,
+    "drop_reduction": -0.023571428571428577,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 37,
+    "n_ties": 113,
+    "effective_n": 37
+  },
+  "Ablation A: Full Method vs CrossModal LoRA": {
+    "statistic": 136.0,
+    "p_value": 0.9845783273538883,
+    "mean_baseline_drop": -0.14166666666666666,
+    "mean_method_drop": -0.11666666666666667,
+    "drop_reduction": -0.024999999999999994,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 30,
+    "n_ties": 120,
+    "effective_n": 30
+  },
+  "Ablation B: Full Method vs GeoLoss Only": {
+    "statistic": 322.5,
+    "p_value": 0.8443081456797561,
+    "mean_baseline_drop": -0.13,
+    "mean_method_drop": -0.11666666666666667,
+    "drop_reduction": -0.013333333333333336,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 39,
+    "n_ties": 111,
+    "effective_n": 39
+  },
+  "bootstrap_rdi_l3": {
+    "1_Cascade_EasyOCR": {
+      "rdi_mean": 55.67517533664778,
+      "ci_lower_95": 46.15384615384615,
+      "ci_upper_95": 65.4767126148705
+    },
+    "2_Donut_Base": {
+      "rdi_mean": 74.62466111275691,
+      "ci_lower_95": 68.07414854262662,
+      "ci_upper_95": 80.64822713070645
+    },
+    "3_Qwen2VL_StandardLoRA": {
+      "rdi_mean": 163.14923543851782,
+      "ci_lower_95": 138.79035717585566,
+      "ci_upper_95": 192.55778726584973
+    },
+    "4_Qwen2VL_CrossModalLoRA": {
+      "rdi_mean": 158.14084421480993,
+      "ci_lower_95": 135.59136797258498,
+      "ci_upper_95": 185.48692570869989
+    },
+    "5_Qwen2VL_GeoLoss": {
+      "rdi_mean": 158.1393775740359,
+      "ci_lower_95": 135.80970112448213,
+      "ci_upper_95": 185.96742881794648
+    },
+    "6_Ours_FullMethod": {
+      "rdi_mean": 144.20236471218087,
+      "ci_lower_95": 124.33839134125635,
+      "ci_upper_95": 168.27759861076655
+    }
+  }
+}

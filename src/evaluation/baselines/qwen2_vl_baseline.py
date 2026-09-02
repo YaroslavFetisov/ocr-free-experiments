@@ -180,3 +180,28 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
             import gc
             gc.collect()
             torch.cuda.empty_cache()
+
+
+class Qwen2VLZeroShotExtractor(Qwen2VLStandardLoRAExtractor):
+    """
+    Baseline 0: Qwen2-VL-2B-Instruct with NO adapter at all.
+
+    Isolates what the fine-tuning itself contributes: same base weights, same prompt,
+    same images and same generation settings as every LoRA variant, only without the
+    trained deltas. Without it a low score cannot be attributed -- it is impossible to
+    tell an inadequate method from training that actively damaged the base model.
+    """
+
+    def __init__(
+        self,
+        model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
+        load_in_4bit: bool = True,
+        device: Optional[str] = None
+    ):
+        super().__init__(
+            model_name_or_path=model_name_or_path,
+            adapter_path=None,
+            load_in_4bit=load_in_4bit,
+            device=device
+        )
+        self._model_name = "Qwen2-VL-2B-ZeroShot"

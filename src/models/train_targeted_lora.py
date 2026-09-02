@@ -23,7 +23,7 @@ from PIL import Image
 try:
     import torch
     import torch.nn as nn
-    from torch.utils.data import DataLoader, Dataset
+    from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
     from transformers import (
         Qwen2VLForConditionalGeneration,
         AutoProcessor,
@@ -45,7 +45,7 @@ for p in [_exp_dir, _root_dir]:
 try:
     from src.data.sroie_parser import SROIEParser
     from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
-    from src.data.split_utils import create_stratified_grouped_split
+    from src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
     from src.models.adapters import (
         get_targeted_cross_modal_lora_config,
         prepare_model_for_qlora,
@@ -58,7 +58,7 @@ try:
 except ImportError:
     from experiments.src.data.sroie_parser import SROIEParser
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
-    from experiments.src.data.split_utils import create_stratified_grouped_split
+    from experiments.src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
     from experiments.src.models.adapters import (
         get_targeted_cross_modal_lora_config,
         prepare_model_for_qlora,
@@ -73,6 +73,7 @@ except ImportError:
 def train_targeted_cross_modal_lora(
     model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
     sroie_data_dir: Optional[str] = None,
+    company_balance_alpha: float = 0.5,
     output_dir: str = "results/checkpoints/qwen2_vl_targeted_cross_modal_lora",
     epochs: int = 6,
     batch_size: int = 1,
@@ -188,10 +189,24 @@ def train_targeted_cross_modal_lora(
     train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
     val_dataset = MultimodalDocumentDataset(val_samples, degradation_level=None, seed=42)
     collator = DocumentDataCollator(processor=processor, max_length=max_length)
+    # Merchant-frequency prior damping: the 7 largest chains hold ~44% of SROIE, which
+    # teaches the model to emit a frequent training merchant instead of reading the image.
+    # Weighted sampling flattens that prior while keeping the epoch length unchanged.
+    sample_weights = compute_company_balanced_weights(train_samples, alpha=company_balance_alpha)
+    sampler_generator = torch.Generator()
+    sampler_generator.manual_seed(42)
+    train_sampler = WeightedRandomSampler(
+        weights=sample_weights,
+        num_samples=len(train_samples),
+        replacement=True,
+        generator=sampler_generator
+    )
+    print(f"[DATA] Company-balanced sampling: alpha={company_balance_alpha} "
+          f"(alpha=0 keeps natural frequency, 1.0 fully balances merchants)")
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
-        shuffle=True,
+        sampler=train_sampler,
         collate_fn=collator
     )
     val_loader = DataLoader(

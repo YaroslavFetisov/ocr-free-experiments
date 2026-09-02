@@ -10,7 +10,11 @@ Verifies:
 import pytest
 import numpy as np
 from src.data.schemas import DocumentSample
-from src.data.split_utils import create_stratified_grouped_split, get_company_name
+from src.data.split_utils import (
+    create_stratified_grouped_split,
+    get_company_name,
+    compute_company_balanced_weights
+)
 from src.evaluation.statistical_testing import (
     compute_paired_wilcoxon_test,
     compute_bootstrap_rdi_ci,
@@ -174,3 +178,45 @@ class TestRealBenchmarkIdSchema:
         res = compute_bootstrap_rdi_ci(self._records(0.80, 0.40), n_bootstrap=200)
         assert res["rdi_mean"] == pytest.approx(50.0, abs=1e-6)
         assert res["ci_lower_95"] > 0.0
+
+
+class TestCompanyBalancedWeights:
+    """The 7 largest SROIE merchants hold ~44% of the training receipts, which teaches the
+    model to emit a frequent training merchant instead of reading the image."""
+
+    @staticmethod
+    def _samples():
+        out = []
+        for i in range(40):
+            out.append(DocumentSample(id=f"big_{i}", image_path="p.png",
+                                      target_json={"company": "Giant Chain SDN BHD"}))
+        for i in range(10):
+            out.append(DocumentSample(id=f"sml_{i}", image_path="p.png",
+                                      target_json={"company": f"Small Shop {i}"}))
+        return out
+
+    def test_alpha_zero_leaves_natural_frequency(self):
+        s = self._samples()
+        w = compute_company_balanced_weights(s, alpha=0.0)
+        assert all(x == pytest.approx(1.0) for x in w)
+
+    def test_alpha_one_equalises_companies(self):
+        s = self._samples()
+        w = compute_company_balanced_weights(s, alpha=1.0)
+        big = sum(x for x, d in zip(w, s) if get_company_name(d).startswith("giant"))
+        one = sum(x for x, d in zip(w, s) if get_company_name(d) == "small shop 0")
+        # the 40-receipt chain must carry the same total mass as any single-receipt shop
+        assert big == pytest.approx(one, rel=1e-9)
+
+    def test_alpha_half_damps_without_erasing(self):
+        s = self._samples()
+        w = compute_company_balanced_weights(s, alpha=0.5)
+        total = sum(w)
+        big_share = sum(x for x, d in zip(w, s) if get_company_name(d).startswith("giant")) / total
+        natural = 40 / 50
+        assert big_share < natural, "sqrt damping must reduce the dominant merchant's share"
+        assert big_share > 1 / 11, "sqrt damping must not flatten it to fully balanced"
+
+    def test_rejects_alpha_outside_unit_interval(self):
+        with pytest.raises(ValueError):
+            compute_company_balanced_weights(self._samples(), alpha=1.5)

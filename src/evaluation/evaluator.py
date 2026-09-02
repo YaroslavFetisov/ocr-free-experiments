@@ -138,6 +138,15 @@ class DocumentEvaluator:
             anls_by_level[level] = float(mean_anls)
             ted_by_level[level] = float(mean_ted)
 
+        # RDI divides by clean-image F1, so it is only interpretable while the clean level
+        # is actually the model's best. A model that scores higher on degraded images than
+        # on pristine ones (memorised prior instead of reading) inflates RDI past 100% --
+        # that is a broken denominator, not robustness. Flag it rather than let it pass.
+        degraded_f1s = [f1_by_level[l] for l in self.DEGRADATION_LEVELS
+                        if l != "L0" and metrics_by_level.get(l, {}).get("count", 0) > 0]
+        clean_f1 = f1_by_level.get("L0", 0.0)
+        rdi_denominator_valid = bool(degraded_f1s) and clean_f1 >= max(degraded_f1s)
+
         # Compute Robustness Degradation Indices
         rdi_f1 = calculate_rdi(f1_by_level, base_level="L0")
         rdi_anls = calculate_rdi(anls_by_level, base_level="L0")
@@ -199,6 +208,13 @@ class DocumentEvaluator:
                 "macro_anls": float(overall_anls),
                 "macro_ted_score": float(overall_ted),
                 "rdi_l3_f1": rdi_f1.get("rdi_l3", 100.0),
+                "rdi_denominator_valid": rdi_denominator_valid,
+                "rdi_warning": (
+                    "" if rdi_denominator_valid else
+                    f"RDI is NOT interpretable: clean F1 (L0={clean_f1:.3f}) is below the best "
+                    f"degraded level ({max(degraded_f1s):.3f}) -- the model reads degraded "
+                    f"images better than pristine ones. Report absolute per-level F1 instead."
+                ),
                 "rdi_l3_bootstrap_ci_95": [rdi_l3_ci["ci_lower_95"], rdi_l3_ci["ci_upper_95"]],
                 "rdi_in_distribution_f1": rdi_f1.get("in_distribution_mean_rdi", 100.0),
                 "rdi_out_of_distribution_f1": rdi_f1.get("out_of_distribution_mean_rdi", 100.0),

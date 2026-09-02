@@ -64,3 +64,29 @@ def create_stratified_grouped_split(
     seen_companies = {get_company_name(s) for s in train_samples}
 
     return train_samples, val_samples, seen_companies
+
+
+def compute_company_balanced_weights(
+    samples: List[DocumentSample],
+    alpha: float = 0.5
+) -> List[float]:
+    """
+    Per-sample sampling weights that flatten the merchant-frequency prior.
+
+    SROIE is dominated by a handful of chains: the 7 most frequent companies account for
+    44% of the training receipts. A model trained on that distribution learns to emit a
+    frequent training merchant whenever the image is hard to read, rather than reading it.
+
+    weight(i) = 1 / count(company(i)) ** alpha
+      alpha=0.0  -> unchanged (natural frequency)
+      alpha=0.5  -> square-root damping, the usual compromise
+      alpha=1.0  -> fully balanced, every company equally likely
+
+    Intended for torch.utils.data.WeightedRandomSampler, which keeps the epoch length
+    unchanged instead of discarding the surplus receipts of the large merchants.
+    """
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError(f"alpha must lie in [0, 1], got {alpha}")
+
+    counts = Counter(get_company_name(s) for s in samples)
+    return [1.0 / (counts[get_company_name(s)] ** alpha) for s in samples]
