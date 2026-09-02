@@ -1,5 +1,5 @@
 {
-  "Primary H1: Full Method vs Standard LoRA": {
+  "H1: FullMethod vs StandardLoRA": {
     "statistic": 242.5,
     "p_value": 0.9574496475608658,
     "mean_baseline_drop": -0.14023809523809525,
@@ -12,7 +12,7 @@
     "n_ties": 113,
     "effective_n": 37
   },
-  "Ablation A: Full Method vs CrossModal LoRA": {
+  "Абляція A: FullMethod vs CrossModalLoRA": {
     "statistic": 136.0,
     "p_value": 0.9845783273538883,
     "mean_baseline_drop": -0.14166666666666666,
@@ -25,7 +25,7 @@
     "n_ties": 120,
     "effective_n": 30
   },
-  "Ablation B: Full Method vs GeoLoss Only": {
+  "Абляція B: FullMethod vs GeoLoss": {
     "statistic": 322.5,
     "p_value": 0.8443081456797561,
     "mean_baseline_drop": -0.13,
