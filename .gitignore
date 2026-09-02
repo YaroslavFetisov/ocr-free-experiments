@@ -37,3 +37,4 @@ Thumbs.db
 *.swp
 *.swo
 results/zeroshot_predictions.jsonl
+results/l1_ablation_predictions.jsonl

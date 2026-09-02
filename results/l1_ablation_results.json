@@ -1,0 +1,30 @@
+{
+  "clean": {
+    "n": 50,
+    "entity_f1": 0.1807142857142857,
+    "refusals": 9,
+    "generic": 7,
+    "vision_dropout_pct": 32.0
+  },
+  "blur_only": {
+    "n": 50,
+    "entity_f1": 0.35,
+    "refusals": 1,
+    "generic": 2,
+    "vision_dropout_pct": 6.0
+  },
+  "rotate_only": {
+    "n": 50,
+    "entity_f1": 0.2757142857142857,
+    "refusals": 6,
+    "generic": 5,
+    "vision_dropout_pct": 22.0
+  },
+  "both": {
+    "n": 50,
+    "entity_f1": 0.41460317460317453,
+    "refusals": 1,
+    "generic": 0,
+    "vision_dropout_pct": 2.0
+  }
+}

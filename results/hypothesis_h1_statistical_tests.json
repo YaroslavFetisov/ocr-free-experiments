@@ -1,4 +1,17 @@
 {
+  "Чи допомогло донавчання: FullMethod vs ZeroShot": {
+    "statistic": 941.0,
+    "p_value": 0.00372773237149588,
+    "mean_baseline_drop": -0.06095238095238095,
+    "mean_method_drop": -0.11666666666666667,
+    "drop_reduction": 0.055714285714285716,
+    "significant_at_01": true,
+    "significant_at_05": true,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 51,
+    "n_ties": 99,
+    "effective_n": 51
+  },
   "H1: FullMethod vs StandardLoRA": {
     "statistic": 242.5,
     "p_value": 0.9574496475608658,
@@ -39,6 +52,11 @@
     "effective_n": 39
   },
   "bootstrap_rdi_l3": {
+    "0_Qwen2VL_ZeroShot": {
+      "rdi_mean": 138.81020497739618,
+      "ci_lower_95": 115.76840010490105,
+      "ci_upper_95": 168.3375368160564
+    },
     "1_Cascade_EasyOCR": {
       "rdi_mean": 55.67517533664778,
       "ci_lower_95": 46.15384615384615,
