@@ -7,7 +7,7 @@ from .metrics import (
     extract_json_from_response,
     normalize_text_value
 )
-from .statistical_testing import compute_bootstrap_rdi_ci
+from .statistical_testing import compute_bootstrap_rdi_ci, normalize_document_id
 
 
 class DocumentEvaluator:
@@ -71,6 +71,7 @@ class DocumentEvaluator:
 
             sample_record = {
                 "sample_id": sample_id,
+                "document_id": normalize_document_id(sample_id),
                 "degradation_level": level,
                 "company": company_name,
                 "is_seen_company": is_seen,
@@ -85,6 +86,7 @@ class DocumentEvaluator:
 
             detailed_samples.append({
                 "id": sample_id,
+                "document_id": normalize_document_id(sample_id),
                 "degradation_level": level,
                 "is_seen_company": is_seen,
                 "predicted_json": pred_json,

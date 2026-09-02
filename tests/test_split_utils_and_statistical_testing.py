@@ -13,7 +13,8 @@ from src.data.schemas import DocumentSample
 from src.data.split_utils import create_stratified_grouped_split, get_company_name
 from src.evaluation.statistical_testing import (
     compute_paired_wilcoxon_test,
-    compute_bootstrap_rdi_ci
+    compute_bootstrap_rdi_ci,
+    normalize_document_id
 )
 
 
@@ -137,3 +138,39 @@ class TestStatisticalTesting:
         assert res["mean_method_drop"] == pytest.approx(0.10, abs=1e-3)
         assert res["drop_reduction"] == pytest.approx(0.40, abs=1e-3)
         assert res["significant_at_01"] is True
+
+
+class TestRealBenchmarkIdSchema:
+    """The benchmark emits ids of the form '<doc>_L<k>', so L0 and L3 ids are disjoint.
+    Paired tests must key on the document, or they silently degenerate to n=0 / p=1.0."""
+
+    @staticmethod
+    def _records(f1_clean, f1_deg, n=40):
+        recs = []
+        for i in range(n):
+            recs.append({"sample_id": f"sroie_test_{i:04d}_L0",
+                         "degradation_level": "L0", "entity_f1": f1_clean})
+            recs.append({"sample_id": f"sroie_test_{i:04d}_L3",
+                         "degradation_level": "L3", "entity_f1": f1_deg})
+        return recs
+
+    def test_normalize_document_id_strips_level_suffix(self):
+        assert normalize_document_id("sroie_test_0000_L3") == "sroie_test_0000"
+        assert normalize_document_id("sroie_test_0012_L0") == "sroie_test_0012"
+        # ids without a level suffix must pass through untouched
+        assert normalize_document_id("doc_7") == "doc_7"
+        assert normalize_document_id("") == ""
+
+    def test_wilcoxon_pairs_across_levels_with_suffixed_ids(self):
+        baseline = self._records(0.80, 0.20)   # drop +0.60
+        method = self._records(0.80, 0.65)     # drop +0.15
+        res = compute_paired_wilcoxon_test(baseline, method)
+        assert res["n_paired_total"] == 40, "level suffix broke document pairing"
+        assert res["effective_n"] == 40
+        assert res["drop_reduction"] == pytest.approx(0.45, abs=1e-6)
+        assert res["p_value"] < 0.01
+
+    def test_bootstrap_pairs_across_levels_with_suffixed_ids(self):
+        res = compute_bootstrap_rdi_ci(self._records(0.80, 0.40), n_bootstrap=200)
+        assert res["rdi_mean"] == pytest.approx(50.0, abs=1e-6)
+        assert res["ci_lower_95"] > 0.0

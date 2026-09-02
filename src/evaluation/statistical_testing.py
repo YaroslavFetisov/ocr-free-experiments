@@ -7,9 +7,27 @@ Implements:
 3. Comparative statistical testing across benchmark ablation models.
 """
 
+import re
 import numpy as np
 from typing import Dict, List, Any, Optional, Tuple, Union
 from scipy.stats import wilcoxon
+
+
+_LEVEL_SUFFIX_RE = re.compile(r"_L\d+$")
+
+
+def normalize_document_id(raw_id: Any) -> str:
+    """
+    Strips the degradation-level suffix from a benchmark record id so that the same
+    physical document pairs across levels.
+
+    The benchmark emits ids of the form '<doc>_L<k>' (e.g. 'sroie_test_0000_L3'), which
+    makes L0 and L3 ids disjoint. Paired tests must key on the document, not on the
+    (document, level) pair, otherwise the intersection is empty and every test silently
+    degenerates to n=0 / p=1.0.
+    """
+    return _LEVEL_SUFFIX_RE.sub("", str(raw_id or ""))
+
 
 
 def compute_paired_wilcoxon_test(
@@ -27,7 +45,7 @@ def compute_paired_wilcoxon_test(
     true mathematical validity when models exhibit non-monotonic behavior.
     """
     def _extract_id(r: Dict[str, Any]) -> str:
-        return str(r.get("sample_id") or r.get("id") or "")
+        return normalize_document_id(r.get("document_id") or r.get("sample_id") or r.get("id") or "")
 
     def _extract_f1(r: Dict[str, Any]) -> float:
         if "entity_f1" in r:
@@ -130,7 +148,7 @@ def compute_bootstrap_rdi_ci(
     Paired strictly by sample_id to prevent misaligned or out-of-bounds indexing.
     """
     def _extract_id(r: Dict[str, Any]) -> str:
-        return str(r.get("sample_id") or r.get("id") or "")
+        return normalize_document_id(r.get("document_id") or r.get("sample_id") or r.get("id") or "")
 
     def _extract_f1(r: Dict[str, Any]) -> float:
         if "entity_f1" in r:
