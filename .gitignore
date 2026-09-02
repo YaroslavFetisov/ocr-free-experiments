@@ -1,40 +1,14 @@
-# Python bytecode and cache
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Environments
-.env
-.venv
-env/
-venv/
-ENV/
-
-# Model Checkpoints, Weights & Large Artifacts
-*.pt
-*.pth
-*.bin
-*.safetensors
-*.onnx
-results/checkpoints/
-results/logs/
-results/test_*
-runs/
-
-# Large generated datasets & benchmark image caches (keep metadata.json and summary)
-results/benchmark_2166/images/
-/data/
-
-# OS and IDE files
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-*.swo
+# Проміжні артефакти прогонів (великі, відтворювані, не потрібні в історії)
 results/zeroshot_predictions.jsonl
 results/l1_ablation_predictions.jsonl
+results/prefiltered_partial/
+results/_smoke*/
+
+# Ваги моделей
+results/checkpoints/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
