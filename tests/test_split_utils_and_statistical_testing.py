@@ -220,3 +220,40 @@ class TestCompanyBalancedWeights:
     def test_rejects_alpha_outside_unit_interval(self):
         with pytest.raises(ValueError):
             compute_company_balanced_weights(self._samples(), alpha=1.5)
+
+
+class TestReadingPrefilter:
+    """The prefilter must reach training the same way it reaches evaluation, or the models
+    would be trained on sharp scans and scored on softened ones."""
+
+    @staticmethod
+    def _sample():
+        from PIL import Image
+        return [DocumentSample(id="d0", image=Image.new("RGB", (120, 240), "white"),
+                               target_json={"company": "Shop", "date": "01/01/2019",
+                                            "address": "Addr", "total": "1.00"})]
+
+    def test_prefilter_is_on_by_default(self):
+        from src.data.dataset import MultimodalDocumentDataset
+        assert MultimodalDocumentDataset(self._sample()).apply_prefilter is True
+
+    def test_prefilter_softens_the_image(self):
+        import numpy as np
+        from PIL import Image
+        from src.augmentations.degradations import apply_reading_prefilter
+        rng = np.random.RandomState(0)
+        # hard-edged binary text is exactly what defeats the vision encoder
+        arr = (rng.rand(120, 240, 3) > 0.5).astype(np.uint8) * 255
+        src = Image.fromarray(arr)
+        out = apply_reading_prefilter(src, sigma=1.0)
+        assert out.size == src.size
+        assert np.asarray(out).std() < np.asarray(src).std()
+
+    def test_prefilter_is_deterministic(self):
+        import numpy as np
+        from PIL import Image
+        from src.augmentations.degradations import apply_reading_prefilter
+        src = Image.fromarray((np.random.RandomState(1).rand(60, 60, 3) * 255).astype("uint8"))
+        a = np.asarray(apply_reading_prefilter(src))
+        b = np.asarray(apply_reading_prefilter(src))
+        assert np.array_equal(a, b), "preprocessing must not sample randomness"

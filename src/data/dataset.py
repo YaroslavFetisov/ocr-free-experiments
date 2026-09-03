@@ -20,7 +20,8 @@ except ImportError:
         pass
 
 from .schemas import DocumentSample
-from ..augmentations.degradations import apply_degradation, apply_clean_jitter, DegradationLevel
+from ..augmentations.degradations import (
+    apply_degradation, apply_clean_jitter, apply_reading_prefilter, DegradationLevel)
 
 
 class MultimodalDocumentDataset(Dataset):
@@ -33,6 +34,8 @@ class MultimodalDocumentDataset(Dataset):
         self,
         samples: List[DocumentSample],
         degradation_level: Optional[Union[DegradationLevel, str]] = None,
+        apply_prefilter: bool = True,
+        prefilter_sigma: float = 1.0,
         processor: Optional[Any] = None,
         max_pixels: int = 589824,  # 768 * 768
         min_pixels: int = 65536,   # 256 * 256
@@ -40,6 +43,8 @@ class MultimodalDocumentDataset(Dataset):
     ):
         self.samples = samples
         self.degradation_level = degradation_level
+        self.apply_prefilter = apply_prefilter
+        self.prefilter_sigma = prefilter_sigma
         self.processor = processor
         self.max_pixels = max_pixels
         self.min_pixels = min_pixels
@@ -85,6 +90,13 @@ class MultimodalDocumentDataset(Dataset):
                 chosen_level = self.degradation_level
                 item_seed = self.seed + idx
                 image = apply_degradation(image, level=chosen_level, seed=item_seed)
+
+        # Same mild Gaussian prefilter the evaluator applies, in the same position:
+        # last step before the image reaches the model, after any degradation. Training on
+        # sharp scans while scoring on softened ones would leave a train/test mismatch, and
+        # the softening is what keeps Qwen2-VL's vision pathway engaged at all.
+        if self.apply_prefilter:
+            image = apply_reading_prefilter(image, sigma=self.prefilter_sigma)
 
         prompt_text = sample.get_prompt_text()
         target_text = sample.get_ground_truth_target_text()
