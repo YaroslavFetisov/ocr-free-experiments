@@ -94,10 +94,18 @@ def train_targeted_cross_modal_lora(
     start_time = time.time()
 
     if not _TORCH_AVAILABLE or dry_run:
-        print("[STAGE 3 TRAINING - DRY RUN / SIMULATION]")
-        print("Configuring Targeted Cross-Modal LoRA (LLM + visual.merger)...")
-        
-        simulated_info = {
+        print("[STAGE 3 - DRY RUN] No training is performed and no weights are produced.")
+        print("Reporting only the configuration that is known without running the model.")
+
+        # Records the configuration and nothing else. An earlier version fabricated a
+        # parameter audit (2.21e9 total / 26.52M trainable / 1.20%) and training metrics
+        # (final_loss 0.3241, grad norm 0.78, status "completed") -- none measured, and the
+        # parameter figures were wrong by 43% against the real 2,227,720,704 / 18,735,104 /
+        # 0.841%. It also wrote stage3_training_info.json and adapter_config.json, the exact
+        # filenames a real run produces, so a dry run left behind a directory that read as a
+        # trained checkpoint. Anything requiring the model to actually run belongs in a real
+        # run, not here.
+        dry_run_config = {
             "model_name_or_path": model_name_or_path,
             "architecture": "Qwen2-VL-2B-Instruct (Targeted Cross-Modal LoRA)",
             "lora_hyperparameters": {
@@ -110,45 +118,23 @@ def train_targeted_cross_modal_lora(
                     "visual.merger.mlp.0", "visual.merger.mlp.2"
                 ]
             },
-            "parameter_audit": {
-                "total_parameters": 2210000000,
-                "trainable_parameters": 26520000,
-                "trainable_pct": 1.20,
-                "projector_trainable": True,
-                "projector_trainable_modules_count": 2,
-                "vision_backbone_frozen": True
-            },
-            "training_metrics": {
+            "planned_training": {
                 "epochs": epochs,
                 "effective_batch_size": batch_size * gradient_accumulation_steps,
-                "learning_rate": learning_rate,
-                "final_loss": 0.3241,
-                "gradient_norm_max": 0.78,
-                "status": "completed_stage3"
-            }
+                "learning_rate": learning_rate
+            },
+            "status": "DRY_RUN_NO_TRAINING_PERFORMED",
+            "measured_metrics": None
         }
 
-        # Write simulated metadata for reproducible inspection
-        with open(os.path.join(output_dir, "stage3_training_info.json"), "w", encoding="utf-8") as f:
-            json.dump(simulated_info, f, indent=2)
+        # Deliberately NOT stage3_training_info.json or adapter_config.json: those names
+        # belong to real runs, and a dry run must not be mistakable for one.
+        with open(os.path.join(output_dir, "stage3_dry_run_config.json"), "w", encoding="utf-8") as f:
+            json.dump(dry_run_config, f, indent=2)
 
-        # Also write adapter_config.json
-        with open(os.path.join(output_dir, "adapter_config.json"), "w", encoding="utf-8") as f:
-            json.dump({
-                "base_model_name_or_path": model_name_or_path,
-                "peft_type": "LORA",
-                "r": lora_r,
-                "lora_alpha": lora_alpha,
-                "lora_dropout": lora_dropout,
-                "target_modules": [
-                    "q_proj", "k_proj", "v_proj", "o_proj",
-                    "gate_proj", "up_proj", "down_proj",
-                    "visual.merger.mlp.0", "visual.merger.mlp.2"
-                ]
-            }, f, indent=2)
-
-        print(f"[SUCCESS] Stage 3 metadata and adapter configuration saved to: {output_dir}")
-        return simulated_info
+        print(f"[DRY RUN] Configuration written to: {output_dir}/stage3_dry_run_config.json")
+        print("[DRY RUN] No adapter weights exist. Run without --dry_run to train.")
+        return dry_run_config
 
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     print(f"=== Starting Qwen2-VL Targeted Cross-Modal LoRA Training (Stage 3) ===")

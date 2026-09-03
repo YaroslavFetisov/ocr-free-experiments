@@ -121,10 +121,23 @@ class TestStage3CrossModal(unittest.TestCase):
             batch_size=2,
             dry_run=True
         )
-        self.assertEqual(res["parameter_audit"]["projector_trainable"], True)
-        self.assertLess(res["training_metrics"]["gradient_norm_max"], 1.0)
-        self.assertTrue(os.path.exists(os.path.join(out_dir, "stage3_training_info.json")))
-        self.assertTrue(os.path.exists(os.path.join(out_dir, "adapter_config.json")))
+        # A dry run trains nothing, so it must report nothing it did not measure. The
+        # previous version of this test asserted a fabricated gradient norm and parameter
+        # audit, which is what kept the mock in place.
+        self.assertEqual(res["status"], "DRY_RUN_NO_TRAINING_PERFORMED")
+        self.assertIsNone(res["measured_metrics"])
+        self.assertNotIn("parameter_audit", res)
+        self.assertNotIn("training_metrics", res)
+
+        # The configuration it does know is real and must be reported
+        self.assertIn("visual.merger.mlp.0", res["lora_hyperparameters"]["target_modules"])
+        self.assertEqual(res["planned_training"]["epochs"], 2)
+
+        # A dry run must not leave a directory that reads as a trained checkpoint
+        self.assertTrue(os.path.exists(os.path.join(out_dir, "stage3_dry_run_config.json")))
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "stage3_training_info.json")))
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "adapter_config.json")))
+        self.assertFalse(os.path.exists(os.path.join(out_dir, "adapter_model.safetensors")))
 
     def test_targeted_lora_extractor(self):
         extractor = Qwen2VLTargetedLoRAExtractor()
