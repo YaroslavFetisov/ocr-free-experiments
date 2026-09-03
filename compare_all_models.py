@@ -17,9 +17,9 @@ from src.evaluation.statistical_testing import (
     compute_bootstrap_rdi_ci,
 )
 
-MAIN = os.path.join("results", "final_benchmark_results.json")
-ZERO = os.path.join("results", "zeroshot_baseline_results.json")
-OUT_STATS = os.path.join("results", "hypothesis_h1_statistical_tests.json")
+MAIN = os.environ.get("BENCH", os.path.join("results", "final_benchmark_results.json"))
+ZERO = os.environ.get("ZERO", os.path.join("results", "zeroshot_baseline_results.json"))
+OUT_STATS = os.environ.get("OUT_STATS", os.path.join("results", "hypothesis_h1_statistical_tests.json"))
 
 data = json.load(io.open(MAIN, encoding="utf-8"))
 if os.path.exists(ZERO):
