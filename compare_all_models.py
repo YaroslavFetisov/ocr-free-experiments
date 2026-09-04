@@ -23,7 +23,16 @@ OUT_STATS = os.environ.get("OUT_STATS", os.path.join("results", "hypothesis_h1_s
 
 data = json.load(io.open(MAIN, encoding="utf-8"))
 if os.path.exists(ZERO):
-    data.update(json.load(io.open(ZERO, encoding="utf-8")))
+    # Fill in only what the main report lacks. A plain .update() would let the
+    # separate zero-shot file overwrite a model the main benchmark already scored,
+    # which silently mixed an un-prefiltered baseline into an otherwise prefiltered
+    # table and made every comparison against it meaningless.
+    extra = json.load(io.open(ZERO, encoding="utf-8"))
+    for k, v in extra.items():
+        if k in data:
+            print(f"[SKIP] {k} already present in {MAIN} -- keeping that one")
+        else:
+            data[k] = v
 else:
     print(f"[WARN] {ZERO} not found -- zero-shot rows will be missing")
 
