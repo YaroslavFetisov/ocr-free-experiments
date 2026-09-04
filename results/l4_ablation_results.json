@@ -1,0 +1,47 @@
+{
+  "l0_control": {
+    "n": 60,
+    "level": "L0",
+    "entity_f1": 0.3636904761904762,
+    "refusals": 2,
+    "generic": 2,
+    "vision_dropout_pct": 6.666666666666667,
+    "top3_company_share_pct": 13.333333333333334
+  },
+  "l4_current": {
+    "n": 60,
+    "level": "L4",
+    "entity_f1": 0.004166666666666667,
+    "refusals": 33,
+    "generic": 18,
+    "vision_dropout_pct": 85.0,
+    "top3_company_share_pct": 56.666666666666664
+  },
+  "l4_no_prefilter": {
+    "n": 60,
+    "level": "L4",
+    "entity_f1": 0.0,
+    "refusals": 32,
+    "generic": 26,
+    "vision_dropout_pct": 96.66666666666667,
+    "top3_company_share_pct": 53.333333333333336
+  },
+  "l4_gamma": {
+    "n": 60,
+    "level": "L4",
+    "entity_f1": 0.2255952380952381,
+    "refusals": 1,
+    "generic": 8,
+    "vision_dropout_pct": 15.0,
+    "top3_company_share_pct": 13.333333333333334
+  },
+  "l4_clahe": {
+    "n": 60,
+    "level": "L4",
+    "entity_f1": 0.004166666666666667,
+    "refusals": 24,
+    "generic": 19,
+    "vision_dropout_pct": 71.66666666666667,
+    "top3_company_share_pct": 41.666666666666664
+  }
+}
