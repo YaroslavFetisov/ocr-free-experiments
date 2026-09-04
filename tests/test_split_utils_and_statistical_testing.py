@@ -257,3 +257,44 @@ class TestReadingPrefilter:
         a = np.asarray(apply_reading_prefilter(src))
         b = np.asarray(apply_reading_prefilter(src))
         assert np.array_equal(a, b), "preprocessing must not sample randomness"
+
+    def test_exposure_normalization_brightens_dark_scans(self):
+        import numpy as np
+        from src.augmentations.degradations import normalize_exposure
+        # an L4-like scan: mean luminance around 130 instead of 230
+        rng = np.random.RandomState(3)
+        dark = np.clip(rng.normal(130, 25, (80, 160, 3)), 0, 255).astype("uint8")
+        out = normalize_exposure(dark)
+        before = dark.mean()
+        after = out.mean()
+        assert after > before + 40, f"under-exposed scan not lifted: {before:.0f} -> {after:.0f}"
+        assert out.dtype == dark.dtype and out.shape == dark.shape
+
+    def test_exposure_normalization_leaves_well_exposed_scans_alone(self):
+        import numpy as np
+        from src.augmentations.degradations import normalize_exposure
+        # L0-L3 sit around 230; the correction must never darken them
+        rng = np.random.RandomState(4)
+        bright = np.clip(rng.normal(230, 15, (80, 160, 3)), 0, 255).astype("uint8")
+        out = normalize_exposure(bright)
+        assert np.array_equal(out, bright), "correction must be a no-op above the target"
+
+    def test_exposure_normalization_never_darkens(self):
+        import numpy as np
+        from src.augmentations.degradations import normalize_exposure
+        rng = np.random.RandomState(5)
+        for mean in (60, 100, 150, 200, 209, 240):
+            img = np.clip(rng.normal(mean, 20, (40, 40, 3)), 0, 255).astype("uint8")
+            out = normalize_exposure(img)
+            assert out.mean() >= img.mean() - 1e-6, f"darkened an image at mean {mean}"
+
+    def test_prefilter_can_disable_exposure_normalization(self):
+        import numpy as np
+        from PIL import Image
+        from src.augmentations.degradations import apply_reading_prefilter
+        rng = np.random.RandomState(6)
+        dark = Image.fromarray(
+            np.clip(rng.normal(120, 20, (60, 120, 3)), 0, 255).astype("uint8"))
+        lifted = np.asarray(apply_reading_prefilter(dark, normalize_luminance=True))
+        plain = np.asarray(apply_reading_prefilter(dark, normalize_luminance=False))
+        assert lifted.mean() > plain.mean() + 40

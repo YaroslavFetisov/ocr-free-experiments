@@ -226,12 +226,59 @@ def get_degradation_pipeline(level: Union[DegradationLevel, str]) -> Optional[A.
     return build_degradation_pipeline(level)
 
 
+def normalize_exposure(
+    image: np.ndarray,
+    target_luminance: float = 210.0,
+    min_gamma: float = 0.25
+) -> np.ndarray:
+    """
+    Lift an under-exposed scan to the luminance the model can actually read.
+
+    Qwen2-VL's vision pathway disengages on dark documents. On L4 (contrast cut
+    20-40% plus uneven shadows, mean luminance 129 against 230 on every other
+    level) the model stops reading and answers from its language prior instead:
+    zero-shot Entity F1 0.004, vision disengaged on 85% of receipts, and the three
+    most frequent merchant names covering 57% of answers against 13% on clean
+    scans. Other systems read the same files fine -- EasyOCR scores 0.187 there
+    and Donut 0.467 -- so the text is legible and the defect is ours.
+
+    Per-image gamma chosen from the actual mean restores exposure without touching
+    local structure. Measured in run_l4_ablation.py on 60 documents, zero-shot:
+    Entity F1 0.004 -> 0.226 against a clean-scan ceiling of 0.364, vision
+    disengagement 85% -> 15%, and the merchant-prior share back to the clean 13%.
+    CLAHE in the same slot changes nothing, which is what identifies the cause as
+    global under-exposure rather than lost local contrast.
+
+    Clipped at gamma 1.0, so it only ever brightens: a no-op on 17 of 20 L0-L3
+    images and active on all 20 L4 ones. Levels the training loop samples are
+    therefore left essentially untouched.
+    """
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    mean_lum = float(gray.mean())
+    if mean_lum <= 1.0 or mean_lum >= target_luminance:
+        return image
+
+    gamma = float(np.clip(
+        np.log(target_luminance / 255.0) / np.log(max(mean_lum, 1.0) / 255.0),
+        min_gamma, 1.0))
+    if gamma >= 1.0:
+        return image
+
+    lut = np.array([((i / 255.0) ** gamma) * 255.0 for i in range(256)],
+                   dtype=np.uint8)
+    return cv2.LUT(image, lut)
+
+
 def apply_reading_prefilter(
     image: Union[Image.Image, np.ndarray],
-    sigma: float = 1.0
+    sigma: float = 1.0,
+    normalize_luminance: bool = True
 ) -> Union[Image.Image, np.ndarray]:
     """
-    Mild Gaussian prefilter applied to every image before it reaches the model.
+    Preprocessing applied to every image before it reaches the model, in two steps.
+
+    1. Exposure normalisation (see normalize_exposure) rescues under-exposed scans.
+    2. A mild Gaussian blur rescues over-sharp ones.
 
     Pristine SROIE scans are near-binary: thin, hard-edged strokes on flat white. That
     high-frequency content tokenises badly onto the 14x14 patches of Qwen2-VL's vision
@@ -242,10 +289,16 @@ def apply_reading_prefilter(
     zero-shot Entity F1 rose 0.181 -> 0.350 and that failure rate fell 32% -> 6%, with no
     change to any model weights.
 
-    Deterministic by design -- fixed sigma, no sampling -- because it is a preprocessing
-    step applied identically to every model and every degradation level, not augmentation.
+    The two steps address opposite failures of the same pathway -- too little signal and
+    too much high-frequency signal -- and both are applied identically to every model and
+    every degradation level, so no configuration gets conditions another did not.
+
+    Deterministic by design: fixed sigma, gamma derived from the image's own mean, no
+    sampling anywhere. This is preprocessing, not augmentation.
     """
     is_pil = isinstance(image, Image.Image)
     np_img = np.array(image.convert("RGB")) if is_pil else image.copy()
+    if normalize_luminance:
+        np_img = normalize_exposure(np_img)
     blurred = cv2.GaussianBlur(np_img, (3, 3), sigmaX=sigma, sigmaY=sigma)
     return Image.fromarray(blurred) if is_pil else blurred

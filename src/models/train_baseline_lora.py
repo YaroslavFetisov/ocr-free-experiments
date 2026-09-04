@@ -50,6 +50,12 @@ except ImportError:
     from experiments.src.augmentations.degradations import apply_degradation
 
 
+# Generative val F1 is measured on 40 samples and carries a standard error of
+# 0.047, so it cannot rank two good epochs. It is kept only to veto a checkpoint
+# whose generation has visibly collapsed, which is far larger than that noise.
+GEN_F1_COLLAPSE_GUARD = 0.10
+
+
 def train_baseline_lora(
     model_name_or_path: str = "Qwen/Qwen2-VL-2B-Instruct",
     sroie_data_dir: Optional[str] = None,
@@ -358,7 +364,15 @@ def train_baseline_lora(
         peak_res = torch.cuda.max_memory_reserved() / (1024**3) if torch.cuda.is_available() else 0.0
         print(f"Epoch {epoch}/{epochs} - Train Loss: {epoch_loss:.4f} | Val Loss: {val_loss:.4f} | Val Gen F1: {val_gen_f1:.4f} | Peak Alloc: {peak_alloc:.2f}GB | Peak Res: {peak_res:.2f}GB")
 
-        # Save best model checkpoint based on generative Entity F1 (threshold: delta >= 0.02, tiebreaker: val_loss)
+        # Checkpoint selection runs on val_loss, with generative F1 kept only as a
+        # collapse guard. The previous rule -- switch when generative F1 gains more
+        # than 0.02 -- was deciding on noise: that F1 is measured on 40 samples and
+        # its standard error is 0.047, so two epochs of an equally good model differ
+        # by 0.053 on average and the rule fires 37% of the time on pure noise
+        # (resampled from the benchmark's own per-document F1). That is larger than
+        # the effect between configurations, which is why the four runs ended up
+        # selected at epochs 2, 3 and 6. val_loss is continuous and computed over
+        # every validation sample, so it does not have that failure mode.
         if epoch == 1:
             is_better = True
             best_val_loss = val_loss
@@ -368,14 +382,18 @@ def train_baseline_lora(
             processor.save_pretrained(output_dir)
             print(f"[*] Initial checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f} at Epoch 1)")
         else:
-            is_better = (val_gen_f1 > best_val_f1 + 0.02) or (abs(val_gen_f1 - best_val_f1) <= 0.02 and val_loss < best_val_loss)
+            gen_collapsed = val_gen_f1 < best_val_f1 - GEN_F1_COLLAPSE_GUARD
+            is_better = (val_loss < best_val_loss) and not gen_collapsed
+            if gen_collapsed:
+                print(f"[!] Epoch {epoch} improved val_loss but generative F1 fell "
+                      f"{best_val_f1 - val_gen_f1:.3f} (> {GEN_F1_COLLAPSE_GUARD}); checkpoint not taken")
             if is_better:
-                best_val_f1 = val_gen_f1
+                best_val_f1 = max(best_val_f1, val_gen_f1)
                 best_val_loss = val_loss
                 best_epoch = epoch
                 peft_model.save_pretrained(output_dir)
                 processor.save_pretrained(output_dir)
-                print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Gen F1: {best_val_f1:.4f}, Val Loss: {best_val_loss:.4f} at Epoch {epoch})")
+                print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f}, Val Gen F1: {val_gen_f1:.4f} at Epoch {epoch})")
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

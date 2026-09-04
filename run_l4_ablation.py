@@ -79,7 +79,12 @@ def clahe(img):
 
 
 def prefilter(img):
-    return apply_reading_prefilter(img, sigma=PREFILTER_SIGMA)
+    # normalize_luminance=False pins this to the blur-only prefilter that was in
+    # place when these results were produced. The exposure step this ablation
+    # motivated now lives inside apply_reading_prefilter, so leaving the default
+    # on would apply gamma twice in the l4_gamma condition and silently change
+    # what l4_current means.
+    return apply_reading_prefilter(img, sigma=PREFILTER_SIGMA, normalize_luminance=False)
 
 
 # level the image is taken from -> transform applied before the model
