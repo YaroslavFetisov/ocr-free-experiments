@@ -107,7 +107,12 @@ def get_llama32_cross_modal_lora_config(
     lora_dropout: float = 0.05
 ) -> Any:
     """
-    Cross-Modal LoRA configuration for Llama-3.2-Vision model screening.
+    Cross-Modal LoRA configuration for Llama-3.2-Vision.
+
+    Not used by any experiment in this work: the Llama-3.2 family has no 3B
+    vision variant, and the smallest vision model (11B) does not fit the 12 GB
+    VRAM budget. Kept as a documented extension point for the same method on a
+    gated cross-attention backbone.
     """
     return get_targeted_cross_modal_lora_config(
         r=r,

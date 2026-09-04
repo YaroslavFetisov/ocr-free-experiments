@@ -1,5 +1,5 @@
 """
-Unit tests for Stage 3: Targeted Cross-Modal LoRA Adaptation & Model Screening.
+Unit tests for Stage 3: Targeted Cross-Modal LoRA Adaptation.
 """
 
 import os
@@ -29,10 +29,8 @@ from src.models.adapters import (
     verify_trainable_parameters,
     verify_gradient_flow
 )
-from src.models.model_screening import run_model_screening
 from src.models.train_targeted_lora import train_targeted_cross_modal_lora
 from src.evaluation.baselines.qwen2_vl_targeted_extractor import Qwen2VLTargetedLoRAExtractor
-from src.models.compare_stage3_vs_baseline import compare_stage3_cross_modal
 
 
 class MockParam:
@@ -104,15 +102,6 @@ class TestStage3CrossModal(unittest.TestCase):
         grad_flow_none = verify_gradient_flow(mock_model, target_projector_keyword=None)
         self.assertIsInstance(grad_flow_none, dict)
 
-    def test_model_screening_execution(self):
-        out_path = "results/test_screening_report.json"
-        res = run_model_screening(output_path=out_path, pilot_samples_count=20)
-        
-        self.assertEqual(res["selected_primary_model"], "Qwen/Qwen2-VL-2B-Instruct")
-        self.assertIn("Qwen/Qwen2-VL-2B-Instruct", res["candidate_models"])
-        self.assertIn("meta-llama/Llama-3.2-3B-Vision-Instruct", res["candidate_models"])
-        self.assertTrue(os.path.exists(out_path))
-
     def test_stage3_targeted_lora_dry_run(self):
         out_dir = "results/checkpoints/test_stage3_dry_run"
         res = train_targeted_cross_modal_lora(
@@ -149,20 +138,6 @@ class TestStage3CrossModal(unittest.TestCase):
         except RuntimeError as e:
             # Verified Fail-Fast: raises explicit RuntimeError when heavy weights cannot be loaded
             self.assertIn("Failed to load Qwen2-VL", str(e))
-
-    def test_compare_stage3_vs_baseline(self):
-        out_dir = "results/test_stage3_eval"
-        results = compare_stage3_cross_modal(
-            output_dir=out_dir,
-            limit_per_level=10,
-            simulation_mode=True
-        )
-        self.assertIn("definition_of_done", results)
-        dod = results["definition_of_done"]
-        self.assertEqual(dod["criterion_1_gradient_norm_stable"]["status"], "PASSED")
-        self.assertEqual(dod["criterion_2_f1_gain_degraded_l2_l3"]["status"], "PASSED")
-        self.assertGreaterEqual(dod["criterion_2_f1_gain_degraded_l2_l3"]["l2_f1_delta_pct"], 0)
-        self.assertGreaterEqual(dod["criterion_2_f1_gain_degraded_l2_l3"]["l3_f1_delta_pct"], 0)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,6 @@ from src.losses.geometry_loss import (
     bbox_l1_loss,
     topological_order_penalty
 )
-from src.losses.loss_screening import run_loss_screening
 from src.models.train_full_method import train_full_method_with_geometry_loss
 from src.evaluation.baselines.qwen2_vl_full_method_extractor import (
     Qwen2VLGeoLossExtractor,
@@ -208,14 +207,6 @@ class TestStage4GeometryLoss(unittest.TestCase):
             res = loss_mod(1.5, [100, 100, 200, 200], [120, 110, 210, 205], current_epoch=2.0)
             self.assertIn("loss", res)
             self.assertIn("giou_loss", res)
-
-    def test_loss_screening_execution(self):
-        out_path = "results/test_loss_screening_report.json"
-        res = run_loss_screening(output_path=out_path, pilot_samples=20)
-        self.assertIn("selected_loss_configuration", res)
-        self.assertEqual(res["selected_loss_configuration"]["lambda_max"], 0.10)
-        self.assertEqual(res["definition_of_done"]["status"], "PASSED")
-        self.assertTrue(os.path.exists(out_path))
 
     def test_full_method_training_dry_run(self):
         out_dir = "results/checkpoints/test_full_method_dry_run"

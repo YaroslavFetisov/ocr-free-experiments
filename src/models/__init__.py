@@ -1,5 +1,5 @@
 """
-Models, Adapters, and Screening Package for OCR-Free Document AI.
+Models and Adapters Package for OCR-Free Document AI.
 """
 
 from .adapters import (
@@ -13,7 +13,6 @@ from .adapters import (
 from .train_baseline_lora import train_baseline_lora
 from .train_targeted_lora import train_targeted_cross_modal_lora
 from .train_full_method import train_full_method_with_geometry_loss
-from .model_screening import run_model_screening
 
 __all__ = [
     "get_standard_lora_config",
@@ -24,6 +23,5 @@ __all__ = [
     "verify_gradient_flow",
     "train_baseline_lora",
     "train_targeted_cross_modal_lora",
-    "train_full_method_with_geometry_loss",
-    "run_model_screening"
+    "train_full_method_with_geometry_loss"
 ]
