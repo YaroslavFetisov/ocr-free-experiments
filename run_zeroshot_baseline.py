@@ -27,9 +27,15 @@ from src.evaluation.baselines.qwen2_vl_baseline import Qwen2VLZeroShotExtractor
 from src.data.sroie_parser import SROIEParser
 from src.data.split_utils import create_stratified_grouped_split
 
-LIMIT_PER_LEVEL = 150
-PARTIAL_PATH = os.path.join("results", "zeroshot_predictions.jsonl")
-OUT_PATH = os.path.join("results", "zeroshot_baseline_results.json")
+# Overridable so a re-measurement cannot silently resume from a previous run's
+# predictions: this runner resumes from PARTIAL_PATH, so leaving these hardcoded
+# meant that re-running it after a preprocessing change replayed the old answers
+# and wrote them out under the new run's name.
+LIMIT_PER_LEVEL = int(os.environ.get("LIMIT_PER_LEVEL", "150"))
+PARTIAL_PATH = os.environ.get(
+    "PARTIAL_PATH", os.path.join("results", "zeroshot_predictions.jsonl"))
+OUT_PATH = os.environ.get(
+    "OUT_PATH", os.path.join("results", "zeroshot_baseline_results.json"))
 PROGRESS_EVERY = 10
 
 
