@@ -15,11 +15,21 @@ Writes:
 
 Override the inputs with env BENCH / STATS and the output directory with OUT_DIR.
 
-    python make_publication_plots.py
+    python runners/make_publication_plots.py
 """
 
 import os
 import json
+import sys
+
+# Runners live in runners/ but address the project by its root: every path in this
+# file ("results/...", "src/...") is written relative to experiments/. Resolve that
+# root from __file__ and move there, so the runner behaves the same whether it is
+# launched from the project root, from runners/, or by the notebook.
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+os.chdir(_PROJECT_ROOT)
 
 import matplotlib
 matplotlib.use("Agg")

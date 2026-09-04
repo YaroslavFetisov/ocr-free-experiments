@@ -243,7 +243,7 @@ def normalize_exposure(
     and Donut 0.467 -- so the text is legible and the defect is ours.
 
     Per-image gamma chosen from the actual mean restores exposure without touching
-    local structure. Measured in run_l4_ablation.py on 60 documents, zero-shot:
+    local structure. Measured in runners/run_l4_ablation.py on 60 documents, zero-shot:
     Entity F1 0.004 -> 0.226 against a clean-scan ceiling of 0.364, vision
     disengagement 85% -> 15%, and the merchant-prior share back to the clean 13%.
     CLAHE in the same slot changes nothing, which is what identifies the cause as
@@ -283,7 +283,7 @@ def apply_reading_prefilter(
     Pristine SROIE scans are near-binary: thin, hard-edged strokes on flat white. That
     high-frequency content tokenises badly onto the 14x14 patches of Qwen2-VL's vision
     encoder -- on 32% of clean receipts the image contributes nothing to the answer and
-    the model emits a canned placeholder instead (measured in run_l1_ablation.py).
+    the model emits a canned placeholder instead (measured in runners/run_l1_ablation.py).
 
     Softening the image barely changes what a human sees but restores the vision pathway:
     zero-shot Entity F1 rose 0.181 -> 0.350 and that failure rate fell 32% -> 6%, with no

@@ -23,7 +23,14 @@ import time
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF",
                       "roundup_power2_divisions:8,garbage_collection_threshold:0.8")
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Runners live in runners/ but address the project by its root: every path in this
+# file ("results/...", "src/...") is written relative to experiments/. Resolve that
+# root from __file__ and move there, so the runner behaves the same whether it is
+# launched from the project root, from runners/, or by the notebook.
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+os.chdir(_PROJECT_ROOT)
 
 import gc
 import torch
