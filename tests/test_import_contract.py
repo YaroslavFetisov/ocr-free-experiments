@@ -25,7 +25,9 @@ These tests fix the rule: one root (the experiments directory), no aliased
 re-import, and every entry point actually starts.
 """
 import ast
+import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -184,6 +186,79 @@ class TestBootstrapIsUniform(unittest.TestCase):
             offenders, [],
             "walks above the project root, exposing a second import root:\n  "
             + "\n  ".join(offenders))
+
+
+class TestScriptsTheNotebooksLaunch(unittest.TestCase):
+    """The runners a notebook starts as a subprocess are entry points too.
+
+    ENTRY_POINTS above lists the files with a `__main__` guard, which is what
+    made them safe to smoke-launch with --help. The heavy runners have no such
+    guard: `runners/run_prefiltered_benchmark.py` does its work at module level,
+    so importing it starts a ten-hour benchmark. They were therefore covered by
+    nothing -- including the one script the overnight run depends on.
+
+    They still get the static rules, and the list is read out of the notebooks
+    rather than written here, so a runner that is renamed or added is picked up
+    without anyone remembering to update a list.
+    """
+
+    SCRIPT = re.compile(r"(?:runners|src)/[A-Za-z0-9_/]+\.py")
+
+    @classmethod
+    def _launched(cls):
+        found = {}
+        nb_dir = os.path.join(ROOT, "notebooks")
+        if not os.path.isdir(nb_dir):
+            return found
+        for name in sorted(os.listdir(nb_dir)):
+            if not name.endswith(".ipynb"):
+                continue
+            with open(os.path.join(nb_dir, name), encoding="utf-8") as f:
+                nb = json.load(f)
+            for cell in nb.get("cells", []):
+                for path in cls.SCRIPT.findall("".join(cell.get("source", []))):
+                    found.setdefault(path, name)
+        return found
+
+    def test_every_launched_script_exists(self):
+        missing = ["%s (launched by %s)" % (p, nb)
+                   for p, nb in sorted(self._launched().items())
+                   if not os.path.isfile(os.path.join(ROOT, p))]
+        self.assertEqual(
+            missing, [],
+            "a notebook launches a script that is not there:\n  " + "\n  ".join(missing))
+
+    def test_every_launched_script_prepares_sys_path(self):
+        launched = self._launched()
+        self.assertTrue(launched, "no launched scripts found -- the rule is inert")
+        missing = []
+        for path in sorted(launched):
+            full = os.path.join(ROOT, path)
+            if not os.path.isfile(full):
+                continue
+            src = _read(full)
+            if _uses_relative_imports(src):
+                continue
+            if "sys.path.insert" not in src:
+                missing.append(path)
+        self.assertEqual(
+            missing, [],
+            "launched as a subprocess but never prepares sys.path:\n  "
+            + "\n  ".join(missing))
+
+    def test_the_smoke_test_never_launches_a_script_without_a_main_guard(self):
+        """Guarding the guard: a runner in ENTRY_POINTS would start a real job.
+
+        `--help` is harmless only because argparse exits inside a `__main__`
+        block. Put a module-level runner in that list and the suite kicks off a
+        ten-hour benchmark instead of testing anything.
+        """
+        for rel in ENTRY_POINTS:
+            src = _read(os.path.join(ROOT, rel))
+            self.assertIn(
+                '__name__ == "__main__"', src,
+                "%s does its work at module level; launching it with --help "
+                "would run the job, not test the import" % rel)
 
 
 class TestEntryPointsActuallyStart(unittest.TestCase):

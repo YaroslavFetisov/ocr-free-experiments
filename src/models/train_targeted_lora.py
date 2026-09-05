@@ -70,7 +70,6 @@ from src.models.checkpoint_selection import (  # noqa: E402
     should_take_checkpoint,
 )
 from src.models.training_schedule import (  # noqa: E402
-    bbox_head_learning_rate,
     total_optimizer_steps,
     warmup_steps as compute_warmup_steps,
 )

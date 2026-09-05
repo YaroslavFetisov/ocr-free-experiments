@@ -6,7 +6,6 @@ restores the file. Everything is done in binary so line endings survive exactly
 -- an earlier text-mode version rewrote CRLF files as LF and tripped its own
 restore check.
 """
-import hashlib
 import subprocess
 import sys
 
@@ -181,6 +180,26 @@ MUTATIONS = [
      '    print(f"Loaded {len(metadata)} evaluation samples',
      "tests/test_no_fabricated_metrics.py::TestNoHardcodedScoreTables",
      "hardcoded per-level score table returns"),
+
+    # the overnight runner, which no smoke test can launch, losing its cover
+    ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     'run_step(\\"runners/run_prefiltered_benchmark.py\\", {',
+     'run_step(\\"runners/run_prefiltered_benchmarks.py\\", {',
+     "tests/test_import_contract.py::TestScriptsTheNotebooksLaunch",
+     "notebook launches a script that is not there"),
+
+    ("runners/run_prefiltered_benchmark.py",
+     "if _PROJECT_ROOT not in sys.path:\n    sys.path.insert(0, _PROJECT_ROOT)",
+     "pass  # bootstrap removed",
+     "tests/test_import_contract.py::TestScriptsTheNotebooksLaunch",
+     "launched runner stops preparing sys.path"),
+
+    ("tests/test_import_contract.py",
+     '    "runners/make_publication_plots.py",\n]',
+     '    "runners/make_publication_plots.py",\n'
+     '    "runners/run_prefiltered_benchmark.py",\n]',
+     "tests/test_import_contract.py::TestScriptsTheNotebooksLaunch",
+     "smoke list gains a script that would run the real job"),
 
     # a notebook's stored output drifting away from the cell above it
     ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
