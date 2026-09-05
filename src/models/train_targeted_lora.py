@@ -261,10 +261,10 @@ def train_targeted_cross_modal_lora(
 
     # Verify Parameter Isolation
     param_audit = verify_trainable_parameters(peft_model, target_projector_keyword="visual.merger", strict=False)
-    tot_p = param_audit.get("total_params", param_audit.get("total_parameters", 0))
-    trn_p = param_audit.get("trainable_params", param_audit.get("trainable_parameters", 0))
-    trn_pct = param_audit.get("trainable_percentage", param_audit.get("trainable_pct", 0.0))
-    proj_trn = param_audit.get("projector_is_active", param_audit.get("projector_trainable", False))
+    tot_p = param_audit["total_params"]
+    trn_p = param_audit["trainable_params"]
+    trn_pct = param_audit["trainable_pct"]
+    proj_trn = param_audit["projector_is_active"]
     vis_frz = param_audit.get("vision_backbone_frozen", True)
     print(f"[AUDIT] Total Params: {tot_p:,}")
     print(f"[AUDIT] Trainable Params: {trn_p:,} ({trn_pct}%)")

@@ -126,6 +126,19 @@ MUTATIONS = [
      "tests/test_rdi_contract.py",
      "aggregate over no levels reports perfect robustness"),
 
+    # the abandoned rename coming back
+    ("src/models/adapters.py",
+     '"total_params": total_params,',
+     '"total_params": total_params,\n        "total_parameters": total_params,',
+     "tests/test_parameter_audit_schema.py",
+     "audit reports one quantity under two names again"),
+
+    ("src/models/train_full_method.py",
+     'tot_p = param_audit["total_params"]',
+     'tot_p = param_audit.get("total_params", param_audit.get("total_parameters", 0))',
+     "tests/test_parameter_audit_schema.py",
+     "consumer hedges between two field names again"),
+
     ("src/evaluation/evaluator.py",
      'subset_rdi = calculate_rdi(by_level, base_level="L0")',
      'subset_rdi = {"rdi_l3": (by_level.get("L3", 0.0) / f1_l0 * 100.0)\n'

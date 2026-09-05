@@ -175,18 +175,21 @@ def verify_trainable_parameters(
     trainable_pct = (trainable_params / max(1, total_params)) * 100.0
     projector_active = projector_trainable_params > 0
 
+    # One quantity, one name. Four of these were reported twice -- total_parameters
+    # beside total_params, trainable_parameters beside trainable_params,
+    # trainable_percentage beside trainable_pct, projector_trainable beside
+    # projector_is_active -- and both callers hedged by reading whichever answered
+    # first. That is a rename begun and abandoned: with two spellings live, a typo in
+    # one is invisible because the other covers it, and a reader of a written
+    # training_info.json cannot tell which is authoritative.
     audit_result = {
         "total_params": total_params,
-        "total_parameters": total_params,
         "trainable_params": trainable_params,
-        "trainable_parameters": trainable_params,
-        "trainable_percentage": round(trainable_pct, 4),
         "trainable_pct": round(trainable_pct, 4),
         "target_projector_keyword": target_projector_keyword,
         "projector_params": projector_params,
         "projector_trainable_params": projector_trainable_params,
         "projector_is_active": projector_active,
-        "projector_trainable": projector_active,
         "projector_trainable_modules_count": len(projector_modules_trainable),
         "vision_backbone_frozen": len(vision_backbone_unfrozen) == 0,
         "unfrozen_vision_modules": vision_backbone_unfrozen
