@@ -2,6 +2,7 @@
 Targeted Cross-Modal LoRA Fine-Tuning Script for Qwen2-VL-2B (Stage 3 Proposed Method).
 Implements:
 - Model: Qwen2-VL-2B-Instruct
+- Dataset: SROIE Task 3 train split, degraded at random over L0-L3 during training
 - Quantization: QLoRA 4-bit (NF4, double quant, bfloat16 compute)
 - Adapters: Targeted Cross-Modal LoRA on both LLM and modal projector:
   ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj",

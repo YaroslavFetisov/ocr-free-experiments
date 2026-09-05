@@ -5,7 +5,7 @@ Implements:
 - Quantization: QLoRA 4-bit (NF4, double quant, bfloat16 compute)
 - Adapters: Targeted Cross-Modal LoRA on LLM + modal projector (visual.merger)
 - Objective: GeometryAwareLoss (NLL + lambda(e) * [GIoU + mu * L1]) with Loss Warmup
-- Datasets: SROIE Task 3 + FUNSD with bounding box supervision
+- Dataset: SROIE Task 3, with bounding box supervision from its union boxes
 - Gradient Clipping: max_grad_norm <= 1.0
 """
 

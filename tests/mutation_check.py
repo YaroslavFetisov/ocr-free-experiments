@@ -182,6 +182,25 @@ MUTATIONS = [
      "tests/test_no_fabricated_metrics.py::TestNoHardcodedScoreTables",
      "hardcoded per-level score table returns"),
 
+    # the module headers drifting away from the code again
+    ("src/models/train_full_method.py",
+     "- Dataset: SROIE Task 3, with bounding box supervision from its union boxes",
+     "- Datasets: SROIE Task 3 + FUNSD with bounding box supervision",
+     "tests/test_config_matches_code.py::TestDeclaredDatasetsAreTheDatasetsLoaded",
+     "header declares a dataset no run loads"),
+
+    ("src/models/train_baseline_lora.py",
+     "- Hyperparameters: epochs=6, batch_size=1, grad_accum=4 (effective 4), lr=1e-4,",
+     "- Hyperparameters: epochs=6, batch_size=4, grad_accum=4 (effective 4), lr=2e-4,",
+     "tests/test_config_matches_code.py::TestHeadersMatchTheDefaults",
+     "header states hyperparameters the code contradicts"),
+
+    ("src/models/train_baseline_lora.py",
+     "- Dataset: SROIE Task 3 train split, degraded at random over L0-L3 during training",
+     "- Dataset: SROIE Task 3 clean train set (626 samples)",
+     "tests/test_config_matches_code.py::TestHeadersMatchTheDefaults",
+     "header calls the degraded training set clean"),
+
     # a script that types an artifact out by hand coming back
     ("src/evaluation/run_baselines.py",
      "def run_baseline_benchmark(",

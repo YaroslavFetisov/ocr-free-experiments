@@ -155,5 +155,136 @@ class TestConfigMatchesCode(unittest.TestCase):
         self.assertEqual(d["min_pixels"], self.cfg["model"]["vision"]["min_pixels"])
 
 
+class TestDeclaredDatasetsAreTheDatasetsLoaded(unittest.TestCase):
+    """A module header naming a dataset it never opens misdescribes the method.
+
+    train_full_method.py declared "Datasets: SROIE Task 3 + FUNSD with bounding
+    box supervision" while loading SROIE alone. FUNSD carries the multi-column
+    form layouts, so the header claims a training distribution -- and therefore a
+    scope of result -- that no run ever saw. It is the same drift as
+    base_training.yaml declaring 8 epochs against 6, in the place a reader looks
+    before the code.
+    """
+
+    PARSERS = {
+        "SROIE": "SROIEParser",
+        "FUNSD": "FUNSDParser",
+        "WildReceipt": "WildReceiptParser",
+    }
+
+    TRAINER_FILES = [
+        "src/models/train_baseline_lora.py",
+        "src/models/train_targeted_lora.py",
+        "src/models/train_full_method.py",
+    ]
+
+    @staticmethod
+    def _declaration_lines(header):
+        """The 'Dataset:' / 'Datasets:' lines -- the claim, not the prose.
+
+        Only the declaration is checked, so a header may still discuss a dataset
+        it does not train on (FUNSD is parsed for notebook 00 and is the open
+        question for H2) without the rule mistaking commentary for a claim.
+        """
+        return [line for line in header.splitlines()
+                if line.strip().lstrip("- ").lower().startswith(("dataset:", "datasets:"))]
+
+    def test_each_trainer_loads_every_dataset_it_declares(self):
+        import ast
+        for rel in self.TRAINER_FILES:
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                source = f.read()
+            tree = ast.parse(source)
+            declared = " ".join(self._declaration_lines(ast.get_docstring(tree) or ""))
+            imported = {n.name for node in ast.walk(tree)
+                        if isinstance(node, (ast.Import, ast.ImportFrom))
+                        for n in node.names}
+            for dataset, parser in self.PARSERS.items():
+                if dataset.lower() not in declared.lower():
+                    continue
+                self.assertIn(
+                    parser, imported,
+                    "%s declares %s but never imports %s -- the header names a "
+                    "training distribution no run used" % (rel, dataset, parser))
+
+    def test_every_trainer_declares_its_dataset(self):
+        """A rule that only fires on a declaration needs the declaration present."""
+        import ast
+        for rel in self.TRAINER_FILES:
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            lines = self._declaration_lines(ast.get_docstring(tree) or "")
+            self.assertTrue(lines, "%s states no dataset at all" % rel)
+
+
+class TestHeadersMatchTheDefaults(unittest.TestCase):
+    """A hyperparameter written in a module header is a claim like any other.
+
+    base_training.yaml was brought back in line with the code, but the same four
+    numbers are also stated in the headers of the training scripts, and there
+    they were never checked. train_baseline_lora.py declared "epochs=5..8,
+    batch_size=4, lr=2e-4" against defaults of 6, 1 and 1e-4 -- a range where
+    there is a value, the effective batch where there is the per-device batch,
+    and the learning rate of a different study.
+    """
+
+    ALIASES = {
+        "epochs": "epochs",
+        "num_train_epochs": "epochs",
+        "batch_size": "batch_size",
+        "per_device_batch_size": "batch_size",
+        "lr": "learning_rate",
+        "learning_rate": "learning_rate",
+        "dropout": "lora_dropout",
+        "lora_dropout": "lora_dropout",
+        "lora_alpha": "lora_alpha",
+        "grad_accum": "gradient_accumulation_steps",
+        "gradient_accumulation_steps": "gradient_accumulation_steps",
+    }
+
+    def test_no_header_states_a_hyperparameter_the_code_contradicts(self):
+        import ast
+        import re
+        files = {
+            "src/models/train_baseline_lora.py": train_baseline_lora,
+            "src/models/train_targeted_lora.py": train_targeted_cross_modal_lora,
+            "src/models/train_full_method.py": train_full_method_with_geometry_loss,
+        }
+        for rel, fn in files.items():
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                header = ast.get_docstring(ast.parse(f.read())) or ""
+            actual = defaults(fn)
+            for name, written in re.findall(r"\b(\w+)\s*=\s*([0-9][\w.\-+]*)", header):
+                param = self.ALIASES.get(name.lower())
+                if param is None or param not in actual:
+                    continue
+                try:
+                    stated = float(written)
+                except ValueError:
+                    self.fail("%s: header states %s=%s, which is not a value; the "
+                              "code runs %s=%r"
+                              % (rel, name, written, param, actual[param]))
+                self.assertAlmostEqual(
+                    stated, float(actual[param]), places=7,
+                    msg="%s: header states %s=%s, the code runs %s=%r"
+                        % (rel, name, written, param, actual[param]))
+
+    def test_no_header_calls_the_training_data_clean(self):
+        """Training samples carry degradations L0-L3; only the benchmark is clean."""
+        import ast
+        for rel in ["src/models/train_baseline_lora.py",
+                    "src/models/train_targeted_lora.py",
+                    "src/models/train_full_method.py"]:
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                source = f.read()
+            header = (ast.get_docstring(ast.parse(source)) or "").lower()
+            if "clean" not in header:
+                continue
+            self.assertNotIn(
+                'degradation_level="random"', source,
+                "%s calls its training set clean while building it with "
+                'degradation_level="random"' % rel)
+
+
 if __name__ == "__main__":
     unittest.main()

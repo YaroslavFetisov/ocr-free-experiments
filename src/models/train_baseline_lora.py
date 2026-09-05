@@ -2,10 +2,11 @@
 Standard QLoRA Fine-Tuning Script for Qwen2-VL-2B Baseline.
 Implements Stage 2 Requirement:
 - Model: Qwen2-VL-2B-Instruct
-- Dataset: SROIE Task 3 clean train set (626 samples)
+- Dataset: SROIE Task 3 train split, degraded at random over L0-L3 during training
 - Quantization: QLoRA 4-bit (NF4, double quant, bfloat16 compute)
 - Adapters: LoRA on LLM attention projections only (q_proj, v_proj, k_proj, o_proj)
-- Hyperparameters: epochs=5..8, batch_size=4, lr=2e-4, warmup_ratio=0.05
+- Hyperparameters: epochs=6, batch_size=1, grad_accum=4 (effective 4), lr=1e-4,
+  dropout=0.10; warmup is 5% of the optimizer steps (see training_schedule.py)
 """
 
 import os
