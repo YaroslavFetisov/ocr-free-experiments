@@ -91,7 +91,11 @@ def prefilter(img):
     # motivated now lives inside apply_reading_prefilter, so leaving the default
     # on would apply gamma twice in the l4_gamma condition and silently change
     # what l4_current means.
-    return apply_reading_prefilter(img, sigma=PREFILTER_SIGMA, normalize_luminance=False)
+    # adaptive=False for the same reason: the sharpness branch was added after these
+    # numbers were produced. It would not fire on L4 (variance 1139, far above the
+    # floor), but pinning it keeps the record exact rather than accidentally correct.
+    return apply_reading_prefilter(img, sigma=PREFILTER_SIGMA,
+                                   normalize_luminance=False, adaptive=False)
 
 
 # level the image is taken from -> transform applied before the model

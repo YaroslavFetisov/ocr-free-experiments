@@ -298,3 +298,52 @@ class TestReadingPrefilter:
         lifted = np.asarray(apply_reading_prefilter(dark, normalize_luminance=True))
         plain = np.asarray(apply_reading_prefilter(dark, normalize_luminance=False))
         assert lifted.mean() > plain.mean() + 40
+
+    # --- the sharpness branch -------------------------------------------------
+    # The prefilter used to blur unconditionally, which on motion-blurred scans
+    # softened an image that was already destroyed by softening. It now measures
+    # the image and picks a direction. SHARPNESS_FLOOR comes from validation-split
+    # image statistics, never from test scores.
+
+    @staticmethod
+    def _blurred_text(shape=(120, 240)):
+        """A page of text smeared past legibility, as L2 produces."""
+        import numpy as np
+        import cv2
+        rng = np.random.RandomState(0)
+        arr = (rng.rand(*shape, 3) > 0.5).astype(np.uint8) * 255
+        return cv2.GaussianBlur(arr, (0, 0), 6.0)
+
+    def test_blur_destroyed_images_are_sharpened_not_blurred_further(self):
+        from src.augmentations.degradations import (
+            apply_reading_prefilter, measure_sharpness, SHARPNESS_FLOOR)
+        src = self._blurred_text()
+        assert measure_sharpness(src) < SHARPNESS_FLOOR, "fixture is not blurred enough"
+        out = apply_reading_prefilter(src, adaptive=True)
+        assert measure_sharpness(out) > measure_sharpness(src)
+
+    def test_sharp_images_still_take_the_blur_branch(self):
+        import numpy as np
+        from src.augmentations.degradations import (
+            apply_reading_prefilter, measure_sharpness, SHARPNESS_FLOOR)
+        rng = np.random.RandomState(0)
+        src = (rng.rand(120, 240, 3) > 0.5).astype(np.uint8) * 255
+        assert measure_sharpness(src) > SHARPNESS_FLOOR
+        out = apply_reading_prefilter(src, adaptive=True)
+        assert np.asarray(out).std() < np.asarray(src).std()
+
+    def test_adaptive_can_be_pinned_off_for_reproducing_old_records(self):
+        """The two ablation runners depend on this to stay faithful records."""
+        import numpy as np
+        from src.augmentations.degradations import apply_reading_prefilter, measure_sharpness
+        src = self._blurred_text()
+        pinned = apply_reading_prefilter(src, adaptive=False)
+        assert measure_sharpness(pinned) < measure_sharpness(src)
+
+    def test_sharpness_branch_is_deterministic(self):
+        import numpy as np
+        from src.augmentations.degradations import apply_reading_prefilter
+        src = self._blurred_text()
+        a = np.asarray(apply_reading_prefilter(src, adaptive=True))
+        b = np.asarray(apply_reading_prefilter(src, adaptive=True))
+        assert np.array_equal(a, b)

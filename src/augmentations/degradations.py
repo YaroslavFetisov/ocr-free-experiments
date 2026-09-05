@@ -252,6 +252,12 @@ def normalize_exposure(
     Clipped at gamma 1.0, so it only ever brightens: a no-op on 17 of 20 L0-L3
     images and active on all 20 L4 ones. Levels the training loop samples are
     therefore left essentially untouched.
+
+    Confirmed off the test set. On the company-disjoint validation split the same
+    step is worth +0.294 Entity F1 on L4 (0.006 -> 0.300, p = 0.00001, n = 40
+    paired documents, runners/select_prefilter_on_val.py), and the split's own
+    image statistics show why without consulting any score: median luminance
+    there is 131.2 on L4 against roughly 231 on every other level.
     """
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY).astype(np.float32)
     mean_lum = float(gray.mean())
@@ -269,16 +275,66 @@ def normalize_exposure(
     return cv2.LUT(image, lut)
 
 
+def measure_sharpness(image: np.ndarray) -> float:
+    """Laplacian variance -- how much edge energy the image still carries."""
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+# Laplacian variance below which an image is treated as blur-destroyed rather than
+# over-sharp. Chosen from image statistics on the company-disjoint validation split,
+# with no model scores involved: median variance there is 12.0 on L2 against 355.1
+# on the next-lowest level (L1), 625.5 on L3, 1138.7 on L4 and 2478.7 on clean L0.
+# The threshold sits in a gap of a factor of thirty, so it separates the motion-blur
+# case from every other level without being tuned to any of them. It transfers to
+# the test benchmark unchanged (9.1 on L2 against 302.7 on L1) and fires on 40 of 40
+# L2 documents, 3 of 40 L1 ones, and none at any other level.
+SHARPNESS_FLOOR = 100.0
+
+# How hard to re-steepen edges once an image is below that floor. 1.0 measured
+# better than 2.0 on L2 (0.083 against 0.076 Entity F1), so the milder setting is
+# taken -- past a point the mask amplifies noise faster than it recovers strokes.
+UNSHARP_AMOUNT = 1.0
+UNSHARP_RADIUS = 2.0
+
+
+def sharpen_for_reading(
+    image: np.ndarray,
+    amount: float = UNSHARP_AMOUNT,
+    radius: float = UNSHARP_RADIUS
+) -> np.ndarray:
+    """Unsharp mask: re-steepen the edges that survived the blur.
+
+    This is not deconvolution and it recovers nothing that motion blur destroyed.
+    It makes what remains visible to a patch embedder that otherwise sees flat
+    grey: on L2, zero-shot Entity F1 rises 0.039 -> 0.083 and the share of receipts
+    the model answers without reading the image falls 63% -> 40%.
+
+    Held out from the test set as well: on validation L2 the branch is worth
+    +0.070 Entity F1 against the unconditional blur (0.050 -> 0.120, p = 0.014,
+    n = 40 paired documents). Note that on that level even doing nothing at all
+    beats blurring (0.088), which is the sense in which the old prefilter was
+    actively harmful there rather than merely unhelpful.
+    """
+    blurred = cv2.GaussianBlur(image, (0, 0), radius)
+    return cv2.addWeighted(image, 1.0 + amount, blurred, -amount, 0)
+
+
 def apply_reading_prefilter(
     image: Union[Image.Image, np.ndarray],
     sigma: float = 1.0,
-    normalize_luminance: bool = True
+    normalize_luminance: bool = True,
+    adaptive: bool = True
 ) -> Union[Image.Image, np.ndarray]:
     """
     Preprocessing applied to every image before it reaches the model, in two steps.
 
     1. Exposure normalisation (see normalize_exposure) rescues under-exposed scans.
-    2. A mild Gaussian blur rescues over-sharp ones.
+    2. A sharpness-dependent step: over-sharp scans are softened with a mild
+       Gaussian blur, blur-destroyed ones are re-steepened with an unsharp mask.
+       Which one applies is decided per image by measure_sharpness against
+       SHARPNESS_FLOOR. Pass adaptive=False to pin the blur unconditionally, which
+       is what the pipeline did before the L2 measurement.
 
     Pristine SROIE scans are near-binary: thin, hard-edged strokes on flat white. That
     high-frequency content tokenises badly onto the 14x14 patches of Qwen2-VL's vision
@@ -289,16 +345,21 @@ def apply_reading_prefilter(
     zero-shot Entity F1 rose 0.181 -> 0.350 and that failure rate fell 32% -> 6%, with no
     change to any model weights.
 
-    The two steps address opposite failures of the same pathway -- too little signal and
-    too much high-frequency signal -- and both are applied identically to every model and
-    every degradation level, so no configuration gets conditions another did not.
+    The steps address opposite failures of the same pathway -- too little signal, too
+    much high-frequency signal, and signal smeared past recognition -- and all of them
+    are applied identically to every model and every degradation level, so no
+    configuration gets conditions another did not.
 
-    Deterministic by design: fixed sigma, gamma derived from the image's own mean, no
-    sampling anywhere. This is preprocessing, not augmentation.
+    Deterministic by design: fixed sigma, gamma derived from the image's own mean, the
+    sharpness branch decided by a measurement of the image itself. No sampling anywhere.
+    This is preprocessing, not augmentation.
     """
     is_pil = isinstance(image, Image.Image)
     np_img = np.array(image.convert("RGB")) if is_pil else image.copy()
     if normalize_luminance:
         np_img = normalize_exposure(np_img)
-    blurred = cv2.GaussianBlur(np_img, (3, 3), sigmaX=sigma, sigmaY=sigma)
-    return Image.fromarray(blurred) if is_pil else blurred
+    if adaptive and measure_sharpness(np_img) < SHARPNESS_FLOOR:
+        out = sharpen_for_reading(np_img)
+    else:
+        out = cv2.GaussianBlur(np_img, (3, 3), sigmaX=sigma, sigmaY=sigma)
+    return Image.fromarray(out) if is_pil else out

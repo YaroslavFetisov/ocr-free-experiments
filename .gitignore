@@ -1,7 +1,7 @@
 # Проміжні артефакти прогонів (великі, відтворювані, не потрібні в історії)
 results/zeroshot_predictions.jsonl
 results/l1_ablation_predictions.jsonl
-results/prefiltered_partial/
+results/*_partial/
 results/_smoke*/
 
 # Ваги моделей
