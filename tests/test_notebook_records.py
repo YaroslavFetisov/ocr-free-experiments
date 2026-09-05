@@ -75,6 +75,37 @@ class TestStoredOutputsMatchTheirSource(unittest.TestCase):
             "a stored output records a run the cell above it cannot produce:\n  "
             + "\n  ".join(offenders))
 
+    def test_no_output_echoes_a_setting_the_source_has_changed(self):
+        """The stale echo of a config constant reads as the current value.
+
+        Notebook 02's cell prints `Runner helper ready. RUN_TAG = 'run3'` while
+        its source sets RUN_TAG = "run4". RUN_TAG names the benchmark's resume
+        directory, and the runner treats an existing one as work already done --
+        so the difference between the two spellings is the difference between a
+        real overnight run and one that recomputes nothing and re-emits the
+        previous run's numbers. Reading the output instead of the source is the
+        obvious mistake, and this one is printed for exactly that purpose.
+        """
+        assignment = re.compile(r"^\s*([A-Z][A-Z0-9_]{2,})\s*=\s*[\"']([^\"']*)[\"']",
+                                re.MULTILINE)
+        offenders = []
+        for name, nb in _notebooks():
+            for index, cell in enumerate(nb.get("cells", [])):
+                if cell.get("cell_type") != "code":
+                    continue
+                source, output = _cell_text(cell)
+                for const, value in assignment.findall(source):
+                    echoed = re.findall(r"\b%s\s*=\s*[\"']([^\"']*)[\"']" % const, output)
+                    for shown in echoed:
+                        if shown != value:
+                            offenders.append(
+                                "%s cell %d: source sets %s=%r, output shows %r"
+                                % (name, index, const, value, shown))
+        self.assertEqual(
+            offenders, [],
+            "a stored output shows a setting the source has since changed:\n  "
+            + "\n  ".join(offenders))
+
     def test_no_output_shows_a_retired_spelling(self):
         offenders = []
         for name, nb in _notebooks():

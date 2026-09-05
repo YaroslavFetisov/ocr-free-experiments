@@ -190,6 +190,14 @@ MUTATIONS = [
      "cell redirected, its old output left standing"),
 
     ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     '   "outputs": [],\n   "source": [\n    "import os\\n",\n    "import sys\\n",',
+     '   "outputs": [{"output_type": "stream", "name": "stdout",'
+     ' "text": ["Runner helper ready. RUN_TAG = \'run3\'\\n"]}],\n'
+     '   "source": [\n    "import os\\n",\n    "import sys\\n",',
+     "tests/test_notebook_records.py::TestStoredOutputsMatchTheirSource",
+     "stored output echoes a stale RUN_TAG"),
+
+    ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
      '"## 5. Publication Figures (300 DPI)',
      '"## 5. \\u0413\\u0440\\u0430\\u0444\\u0456\\u043a\\u0438 (300 DPI)',
      "tests/test_notebook_records.py::TestNotebooksAreEnglishOnly",
