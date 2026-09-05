@@ -279,42 +279,45 @@ def calculate_rdi(
     Relative_Drop(Lk) = ((Metric(L0) - Metric(Lk)) / Metric(L0)) * 100%
     """
     base_val = metric_by_level.get(base_level, 0.0)
+    # RDI is a ratio, so it means nothing without a positive denominator. The flag
+    # travels with the numbers because the numbers alone cannot express "undefined".
+    denominator_valid = base_val > 0.0
+
     rdi_by_level: Dict[str, float] = {}
     drop_by_level: Dict[str, float] = {}
 
     for level, val in metric_by_level.items():
-        if base_val > 0.0:
+        if denominator_valid:
             rdi_by_level[level] = float((val / base_val) * 100.0)
             drop_by_level[level] = float(((base_val - val) / base_val) * 100.0)
         else:
-            rdi_by_level[level] = 100.0 if val == 0.0 else 0.0
+            # Zero, not 100. The previous branch returned 100.0 whenever the metric was
+            # zero at every level, so a model that produced nothing at all scored as
+            # perfectly robust -- the single most flattering number in the report went
+            # to the worst possible behaviour. Read denominator_valid before reading
+            # any of these.
+            rdi_by_level[level] = 0.0
             drop_by_level[level] = 0.0
 
-    # Mean RDI across perturbed levels L1-L5
+    # Absent levels yield 0.0, not 100.0. Every one of these fallbacks used to be
+    # 100.0, so an aggregate computed over no levels at all -- because they were
+    # missing from the input -- reported perfect robustness. Absence of evidence was
+    # being reported as the best possible evidence.
+    def _mean(levels):
+        return sum(rdi_by_level[l] for l in levels) / len(levels) if levels else 0.0
+
     perturbed_levels = [l for l in metric_by_level.keys() if l != base_level]
-    mean_rdi = (
-        sum(rdi_by_level[l] for l in perturbed_levels) / len(perturbed_levels)
-        if perturbed_levels else 100.0
-    )
-
-    in_dist_levels = [l for l in ["L1", "L2", "L3"] if l in rdi_by_level]
-    in_dist_rdi = (
-        sum(rdi_by_level[l] for l in in_dist_levels) / len(in_dist_levels)
-        if in_dist_levels else 100.0
-    )
-
-    ood_levels = [l for l in ["L4", "L5"] if l in rdi_by_level]
-    ood_rdi = (
-        sum(rdi_by_level[l] for l in ood_levels) / len(ood_levels)
-        if ood_levels else 100.0
-    )
+    mean_rdi = _mean(perturbed_levels)
+    in_dist_rdi = _mean([l for l in ["L1", "L2", "L3"] if l in rdi_by_level])
+    ood_rdi = _mean([l for l in ["L4", "L5"] if l in rdi_by_level])
 
     return {
         "base_level": base_level,
         "base_value": base_val,
+        "denominator_valid": denominator_valid,
         "rdi_by_level": rdi_by_level,
         "relative_drop_by_level": drop_by_level,
-        "rdi_l3": float(rdi_by_level.get("L3", 100.0)),
+        "rdi_l3": float(rdi_by_level.get("L3", 0.0)),
         "in_distribution_mean_rdi": float(in_dist_rdi),
         "out_of_distribution_mean_rdi": float(ood_rdi),
         "mean_perturbed_rdi": float(mean_rdi)

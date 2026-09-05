@@ -106,6 +106,34 @@ MUTATIONS = [
      'os.path.join(output_dir, "full_method_training_info.json")',
      "tests/test_stage4_geometry_loss.py",
      "dry run writes the filename of a real run"),
+
+    # the robustness index flattering a degenerate model again
+    ("src/evaluation/metrics.py",
+     "            rdi_by_level[level] = 0.0\n            drop_by_level[level] = 0.0",
+     "            rdi_by_level[level] = 100.0\n            drop_by_level[level] = 0.0",
+     "tests/test_rdi_contract.py",
+     "model producing nothing scores perfect robustness"),
+
+    ("src/evaluation/metrics.py",
+     '"rdi_l3": float(rdi_by_level.get("L3", 0.0)),',
+     '"rdi_l3": float(rdi_by_level.get("L3", 100.0)),',
+     "tests/test_rdi_contract.py",
+     "missing L3 defaults to perfect robustness"),
+
+    ("src/evaluation/metrics.py",
+     "return sum(rdi_by_level[l] for l in levels) / len(levels) if levels else 0.0",
+     "return sum(rdi_by_level[l] for l in levels) / len(levels) if levels else 100.0",
+     "tests/test_rdi_contract.py",
+     "aggregate over no levels reports perfect robustness"),
+
+    ("src/evaluation/evaluator.py",
+     'subset_rdi = calculate_rdi(by_level, base_level="L0")',
+     'subset_rdi = {"rdi_l3": (by_level.get("L3", 0.0) / f1_l0 * 100.0)\n'
+     '                              if by_level.get("L0", 0.0) > 0 else 0.0,\n'
+     '                              "denominator_valid": True}\n'
+     '                f1_l3 = by_level.get("L3", 0.0)',
+     "tests/test_rdi_contract.py",
+     "second RDI implementation reappears in the evaluator"),
 ]
 
 

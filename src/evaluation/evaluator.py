@@ -165,20 +165,44 @@ class DocumentEvaluator:
             unseen_recs = [r for r in all_records if r["is_seen_company"] is False]
 
             def _calc_subset_summary(sub_recs: List[Dict[str, Any]]) -> Dict[str, Any]:
+                """Per-subset summary, delegating the ratio to the one RDI implementation.
+
+                This used to compute `f1_l3 / f1_l0 * 100` inline, which made it a second
+                implementation of the headline metric that disagreed with the first: on a
+                zero denominator it returned 0.0 where metrics.calculate_rdi returned
+                100.0, so the same degenerate model was "completely fragile" in one part
+                of the report and "perfectly robust" in another.
+
+                It also reported the ratio with no validity flag at all. Run 3's full
+                method shows rdi_l3 = 100.0 for seen companies and run 2 shows 104.6 --
+                a model scoring better on deformed scans than on pristine ones -- printed
+                as bare numbers while the top-level summary marked the very same quantity
+                non-interpretable.
+                """
                 if not sub_recs:
-                    return {"count": 0, "macro_entity_f1": 0.0, "f1_l0": 0.0, "f1_l3": 0.0, "rdi_l3": 0.0}
+                    return {"count": 0, "macro_entity_f1": 0.0, "f1_l0": 0.0,
+                            "f1_l3": 0.0, "rdi_l3": 0.0, "rdi_denominator_valid": False}
                 f1_mean = sum(r["entity_f1"] for r in sub_recs) / len(sub_recs)
-                l0_recs = [r["entity_f1"] for r in sub_recs if r["degradation_level"] == "L0"]
-                l3_recs = [r["entity_f1"] for r in sub_recs if r["degradation_level"] == "L3"]
-                f1_l0 = sum(l0_recs) / max(1, len(l0_recs)) if l0_recs else 0.0
-                f1_l3 = sum(l3_recs) / max(1, len(l3_recs)) if l3_recs else 0.0
-                rdi_l3 = (f1_l3 / f1_l0 * 100.0) if f1_l0 > 0 else 0.0
+
+                by_level: Dict[str, float] = {}
+                for level in sorted({r["degradation_level"] for r in sub_recs}):
+                    vals = [r["entity_f1"] for r in sub_recs
+                            if r["degradation_level"] == level]
+                    by_level[level] = sum(vals) / len(vals)
+
+                subset_rdi = calculate_rdi(by_level, base_level="L0")
+                f1_l0 = by_level.get("L0", 0.0)
+                degraded = [v for k, v in by_level.items() if k != "L0"]
+                # same interpretability test the overall summary applies
+                valid = bool(subset_rdi["denominator_valid"]) and bool(degraded) \
+                    and f1_l0 >= max(degraded)
                 return {
                     "count": len(sub_recs),
                     "macro_entity_f1": float(f1_mean),
                     "f1_l0": float(f1_l0),
-                    "f1_l3": float(f1_l3),
-                    "rdi_l3": float(rdi_l3)
+                    "f1_l3": float(by_level.get("L3", 0.0)),
+                    "rdi_l3": float(subset_rdi["rdi_l3"]),
+                    "rdi_denominator_valid": valid
                 }
 
             seen_unseen_analysis = {
@@ -207,7 +231,10 @@ class DocumentEvaluator:
                 "macro_entity_f1": float(overall_f1),
                 "macro_anls": float(overall_anls),
                 "macro_ted_score": float(overall_ted),
-                "rdi_l3_f1": rdi_f1.get("rdi_l3", 100.0),
+                # calculate_rdi always supplies these keys; the fallbacks used to be
+                # 100.0, which would have reported perfect robustness if the key ever
+                # went missing. Zero at least fails visibly.
+                "rdi_l3_f1": rdi_f1.get("rdi_l3", 0.0),
                 "rdi_denominator_valid": rdi_denominator_valid,
                 "rdi_warning": (
                     "" if rdi_denominator_valid else
@@ -216,8 +243,8 @@ class DocumentEvaluator:
                     f"images better than pristine ones. Report absolute per-level F1 instead."
                 ),
                 "rdi_l3_bootstrap_ci_95": [rdi_l3_ci["ci_lower_95"], rdi_l3_ci["ci_upper_95"]],
-                "rdi_in_distribution_f1": rdi_f1.get("in_distribution_mean_rdi", 100.0),
-                "rdi_out_of_distribution_f1": rdi_f1.get("out_of_distribution_mean_rdi", 100.0),
+                "rdi_in_distribution_f1": rdi_f1.get("in_distribution_mean_rdi", 0.0),
+                "rdi_out_of_distribution_f1": rdi_f1.get("out_of_distribution_mean_rdi", 0.0),
                 "mean_perturbed_rdi_f1": rdi_f1["mean_perturbed_rdi"]
             },
             "metrics_by_degradation_level": metrics_by_level,
