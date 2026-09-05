@@ -36,7 +36,7 @@ import gc
 import torch
 from PIL import Image
 
-from src.augmentations.degradations import apply_reading_prefilter
+from src.augmentations.degradations import apply_reading_prefilter, SHARPNESS_FLOOR
 from src.evaluation.evaluator import DocumentEvaluator
 from src.evaluation.baselines.cascade_baseline import CascadeOCRExtractor
 from src.evaluation.baselines.donut_baseline import DonutDocumentExtractor
@@ -82,7 +82,9 @@ for s in all_samples:
         samples.append(s)
         counts[lvl] = counts.get(lvl, 0) + 1
 log(f"[DATA] {len(samples)} samples, per level: {counts}")
-log(f"[FILTER] Gaussian prefilter sigma={PREFILTER_SIGMA} applied to every image")
+log(f"[FILTER] Adaptive reading prefilter on every image: exposure normalisation, "
+    f"then blur sigma={PREFILTER_SIGMA} above the sharpness floor or an unsharp mask "
+    f"below it (SHARPNESS_FLOOR={SHARPNESS_FLOOR})")
 
 _, _, seen_companies = create_stratified_grouped_split(
     SROIEParser().parse_from_huggingface(split="train"), val_ratio=0.15, seed=42)

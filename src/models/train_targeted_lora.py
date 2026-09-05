@@ -54,7 +54,8 @@ try:
     )
     from src.models.memory_utils import maybe_trim_cuda_cache
     from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
-    from src.augmentations.degradations import apply_degradation
+    from src.augmentations.degradations import (
+        apply_degradation, apply_reading_prefilter)
 except ImportError:
     from experiments.src.data.sroie_parser import SROIEParser
     from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
@@ -67,7 +68,8 @@ except ImportError:
     )
     from experiments.src.models.memory_utils import maybe_trim_cuda_cache
     from experiments.src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
-    from experiments.src.augmentations.degradations import apply_degradation
+    from experiments.src.augmentations.degradations import (
+        apply_degradation, apply_reading_prefilter)
 
 
 # Generative val F1 is measured on 40 samples and carries a standard error of
@@ -190,7 +192,13 @@ def train_targeted_cross_modal_lora(
 
     # 3. Setup Datasets (Train with random online degradation augmentation; Val clean L0)
     train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
-    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level=None, seed=42)
+    # Validation loss drives checkpoint selection, so it is measured on the same
+    # distribution the model is trained and reported on. degradation_level=None made
+    # it clean-only, which selected for pretrained behaviour rather than robustness.
+    # set_epoch is never called on this dataset, so epoch stays 0 and every validation
+    # document keeps one fixed level for the whole run: degradation-aware, still
+    # deterministic, still comparable across epochs.
+    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level="random", seed=42)
     collator = DocumentDataCollator(processor=processor, max_length=max_length)
     # Merchant-frequency prior damping: the 7 largest chains hold ~44% of SROIE, which
     # teaches the model to emit a frequent training merchant instead of reading the image.
@@ -421,6 +429,14 @@ def train_targeted_cross_modal_lora(
                         g_img = g_img.convert("RGB")
                     else:
                         g_img = apply_degradation(g_img, level=g_level, seed=42 + g_idx)
+
+                    # The same reading prefilter the training dataset and the benchmark
+                    # apply, in the same position. Without it this slice was scored on
+                    # images no other part of the pipeline uses, which depressed the
+                    # signal by 0.088 mean Entity F1 on validation and did so unevenly
+                    # by level (+0.186 on L0 against +0.019 on L1) -- a bias in the
+                    # checkpoint guard, not just noise in it.
+                    g_img = apply_reading_prefilter(g_img)
 
                     prompt_text = g_sample.get_prompt_text()
                     messages = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt_text}]}]
