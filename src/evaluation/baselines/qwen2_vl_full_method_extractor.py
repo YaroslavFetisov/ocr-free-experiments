@@ -74,6 +74,11 @@ class Qwen2VLGeoLossExtractor(BaseDocumentExtractor):
                 self.model_name_or_path,
                 torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
                 device_map="auto" if torch.cuda.is_available() else None,
+                # This line was missing here and present in the other three extractors,
+                # so Ablation B ran its inference on a different attention kernel from
+                # the models it is measured against. The four exist to be compared; a
+                # difference between them that is not the adapter is a confound.
+                attn_implementation="sdpa" if torch.cuda.is_available() else None,
                 **quant_kwargs
             )
             if self.adapter_path:

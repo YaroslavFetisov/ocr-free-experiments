@@ -61,7 +61,10 @@ class Qwen2VLStandardLoRAExtractor(BaseDocumentExtractor):
                 max_pixels=589824
             )
             # Ensure right padding for causal generation
-            if hasattr(self.processor, "tokenizer"):
+            # The None-check was added to the other three extractors and not to this
+            # one, so this was the only path that would raise on a processor without a
+            # tokenizer instead of skipping the setting.
+            if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:
                 self.processor.tokenizer.padding_side = "right"
 
             quant_kwargs = {}

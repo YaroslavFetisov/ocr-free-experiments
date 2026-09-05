@@ -126,6 +126,34 @@ MUTATIONS = [
      "tests/test_rdi_contract.py",
      "aggregate over no levels reports perfect robustness"),
 
+    # the extractors drifting apart again
+    ("src/evaluation/baselines/qwen2_vl_full_method_extractor.py",
+     '                attn_implementation="sdpa" if torch.cuda.is_available() else None,\n'
+     '                **quant_kwargs\n'
+     '            )\n'
+     '            if self.adapter_path:\n'
+     '                safetensors_file = os.path.join(self.adapter_path, "adapter_model.safetensors")\n'
+     '                bin_file = os.path.join(self.adapter_path, "adapter_model.bin")\n'
+     '                if not (os.path.exists(safetensors_file) or os.path.exists(bin_file)):\n'
+     '                    raise FileNotFoundError(\n'
+     '                        f"Ablation B (GeoLoss) adapter weights',
+     '                **quant_kwargs\n'
+     '            )\n'
+     '            if self.adapter_path:\n'
+     '                safetensors_file = os.path.join(self.adapter_path, "adapter_model.safetensors")\n'
+     '                bin_file = os.path.join(self.adapter_path, "adapter_model.bin")\n'
+     '                if not (os.path.exists(safetensors_file) or os.path.exists(bin_file)):\n'
+     '                    raise FileNotFoundError(\n'
+     '                        f"Ablation B (GeoLoss) adapter weights',
+     "tests/test_extractor_parity.py",
+     "one extractor stops pinning the attention kernel"),
+
+    ("src/evaluation/baselines/qwen2_vl_baseline.py",
+     'if hasattr(self.processor, "tokenizer") and self.processor.tokenizer is not None:',
+     'if hasattr(self.processor, "tokenizer"):',
+     "tests/test_extractor_parity.py",
+     "tokenizer None-check dropped from one extractor"),
+
     # the abandoned rename coming back
     ("src/models/adapters.py",
      '"total_params": total_params,',
