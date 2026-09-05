@@ -90,6 +90,11 @@ from src.models.checkpoint_selection import (  # noqa: E402
     GEN_F1_COLLAPSE_GUARD,
     should_take_checkpoint,
 )
+from src.models.training_schedule import (  # noqa: E402
+    bbox_head_learning_rate,
+    total_optimizer_steps,
+    warmup_steps as compute_warmup_steps,
+)
 
 # Generative validation settings. It used to start at epoch 2 and report 0.0 for
 # epoch 1, which silently disarmed the collapse guard above (epoch 1 seeded the
@@ -321,7 +326,7 @@ def train_full_method_with_geometry_loss(
     # 6. Setup 8-bit Paged Optimizer with Differential Learning Rate and Scheduler
     peft_params = list(filter(lambda p: p.requires_grad, peft_model.parameters()))
     head_params = list(filter(lambda p: p.requires_grad, bbox_head.parameters()))
-    head_lr = min(learning_rate * 0.25, 5e-5)
+    head_lr = bbox_head_learning_rate(learning_rate)
     param_groups = [
         {"params": peft_params, "lr": learning_rate, "weight_decay": 0.01},
         {"params": head_params, "lr": head_lr, "weight_decay": 0.01}
@@ -335,8 +340,9 @@ def train_full_method_with_geometry_loss(
         print(f"[WARNING] bitsandbytes PagedAdamW8bit unavailable ({e}). Falling back to standard torch.optim.AdamW.")
         optimizer = torch.optim.AdamW(param_groups)
 
-    total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
-    warmup_steps = int(total_steps * 0.05)
+    total_steps = total_optimizer_steps(
+        len(train_loader), gradient_accumulation_steps, epochs)
+    warmup_steps = compute_warmup_steps(total_steps)
     scheduler = get_cosine_schedule_with_warmup(
         optimizer,
         num_warmup_steps=warmup_steps,

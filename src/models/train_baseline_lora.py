@@ -60,6 +60,11 @@ from src.models.checkpoint_selection import (  # noqa: E402
     GEN_F1_COLLAPSE_GUARD,
     should_take_checkpoint,
 )
+from src.models.training_schedule import (  # noqa: E402
+    bbox_head_learning_rate,
+    total_optimizer_steps,
+    warmup_steps as compute_warmup_steps,
+)
 
 # Generative validation settings. It used to start at epoch 2 and report 0.0 for
 # epoch 1, which silently disarmed the collapse guard above (epoch 1 seeded the
@@ -236,8 +241,9 @@ def train_baseline_lora(
             weight_decay=0.01
         )
 
-    total_steps = (len(train_loader) // gradient_accumulation_steps) * epochs
-    warmup_steps = int(total_steps * 0.05)
+    total_steps = total_optimizer_steps(
+        len(train_loader), gradient_accumulation_steps, epochs)
+    warmup_steps = compute_warmup_steps(total_steps)
     scheduler = get_cosine_schedule_with_warmup(
         optimizer,
         num_warmup_steps=warmup_steps,
