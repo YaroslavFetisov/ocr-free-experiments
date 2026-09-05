@@ -10,6 +10,7 @@ Implements Stage 2 Requirement:
 
 import os
 import sys
+import json
 import math
 import argparse
 from typing import Optional, Dict, Any, List
@@ -53,7 +54,18 @@ except ImportError:
 # Generative val F1 is measured on 40 samples and carries a standard error of
 # 0.047, so it cannot rank two good epochs. It is kept only to veto a checkpoint
 # whose generation has visibly collapsed, which is far larger than that noise.
-GEN_F1_COLLAPSE_GUARD = 0.10
+from src.models.checkpoint_selection import (  # noqa: E402
+    GEN_F1_COLLAPSE_GUARD,
+    should_take_checkpoint,
+)
+
+# Generative validation settings. It used to start at epoch 2 and report 0.0 for
+# epoch 1, which silently disarmed the collapse guard above (epoch 1 seeded the
+# reference F1 with that 0.0). Epoch 1 now generates like every other epoch, so
+# the guard has a real reference from the start. Both are env-overridable to keep
+# the cost tunable without editing three files.
+GEN_VAL_FROM_EPOCH = int(os.environ.get("GEN_VAL_FROM_EPOCH", "1"))
+GEN_VAL_SAMPLES = int(os.environ.get("GEN_VAL_SAMPLES", "40"))
 
 
 def train_baseline_lora(
@@ -230,6 +242,7 @@ def train_baseline_lora(
 
     step_count = 0
     best_val_f1 = -1.0
+    epoch_history = []
     best_val_loss = float("inf")
     best_epoch = 1
 
@@ -319,12 +332,12 @@ def train_baseline_lora(
         val_loss = val_loss_accum / max(1, len(val_loader))
 
         # Stratified generative validation on hold-out company-disjoint set (10x L0, 10x L1, 10x L2, 10x L3)
-        # Evaluated starting from Epoch 2 to maximize compute efficiency
+        # Evaluated every epoch: skipping epoch 1 disarmed the collapse guard below
         gen_levels = ["L0", "L1", "L2", "L3"]
-        val_gen_slice = val_samples[:min(40, len(val_samples))]
+        val_gen_slice = val_samples[:min(GEN_VAL_SAMPLES, len(val_samples))]
         gen_f1s = []
 
-        if epoch >= 2:
+        if epoch >= GEN_VAL_FROM_EPOCH:
             with torch.no_grad():
                 for g_idx, g_sample in enumerate(val_gen_slice):
                     g_level = gen_levels[g_idx % len(gen_levels)]
@@ -382,21 +395,60 @@ def train_baseline_lora(
             processor.save_pretrained(output_dir)
             print(f"[*] Initial checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f} at Epoch 1)")
         else:
-            gen_collapsed = val_gen_f1 < best_val_f1 - GEN_F1_COLLAPSE_GUARD
-            is_better = (val_loss < best_val_loss) and not gen_collapsed
+            is_better, gen_collapsed = should_take_checkpoint(
+                epoch, val_loss, val_gen_f1, best_val_loss, best_val_f1,
+                collapse_guard=GEN_F1_COLLAPSE_GUARD)
             if gen_collapsed:
                 print(f"[!] Epoch {epoch} improved val_loss but generative F1 fell "
                       f"{best_val_f1 - val_gen_f1:.3f} (> {GEN_F1_COLLAPSE_GUARD}); checkpoint not taken")
             if is_better:
-                best_val_f1 = max(best_val_f1, val_gen_f1)
                 best_val_loss = val_loss
                 best_epoch = epoch
                 peft_model.save_pretrained(output_dir)
                 processor.save_pretrained(output_dir)
                 print(f"[*] Best model checkpoint saved to '{output_dir}' (Val Loss: {best_val_loss:.4f}, Val Gen F1: {val_gen_f1:.4f} at Epoch {epoch})")
 
+        # Running maximum over every epoch, taken or not, and updated only after the
+        # comparison above so the guard measures this epoch against the best F1 seen
+        # before it. Tying this to `if is_better` meant an epoch whose checkpoint was
+        # rejected never informed the guard.
+        best_val_f1 = max(best_val_f1, val_gen_f1)
+
+        epoch_history.append({
+            "epoch": epoch,
+            "train_loss": float(epoch_loss),
+            "val_loss": float(val_loss),
+            "val_gen_f1": float(val_gen_f1),
+            "checkpoint_taken": bool(is_better),
+        })
+
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+
+    trainable = sum(p.numel() for p in peft_model.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in peft_model.parameters())
+    training_summary = {
+        "model_name_or_path": model_name_or_path,
+        "epochs": epochs,
+        "best_epoch": best_epoch,
+        "best_val_loss": best_val_loss,
+        "best_val_gen_f1": best_val_f1,
+        "effective_batch_size": batch_size * gradient_accumulation_steps,
+        "learning_rate": learning_rate,
+        "parameter_audit": {
+            "total_params": total,
+            "trainable_params": trainable,
+            "trainable_pct": round(100.0 * trainable / max(1, total), 4),
+        },
+        "gen_val_samples": GEN_VAL_SAMPLES,
+        "gen_val_from_epoch": GEN_VAL_FROM_EPOCH,
+        "epoch_history": epoch_history,
+        "status": "SUCCESS_BASELINE_COMPLETED",
+    }
+    # The only other writer of this name is the dry-run branch, which returns before
+    # training starts, so the two can never collide.
+    with open(os.path.join(output_dir, "training_info.json"), "w", encoding="utf-8") as f:
+        json.dump(training_summary, f, indent=2)
 
     print(f"\n[SUCCESS] Baseline training completed. Best checkpoint was from Epoch {best_epoch} with Val Loss: {best_val_loss:.4f}")
 
