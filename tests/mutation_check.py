@@ -235,6 +235,13 @@ MUTATIONS = [
      "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
      "two documents claim the same job"),
 
+    # RDI creeping back in as the thing that proves the hypotheses
+    ("ROADMAP.md",
+     "RDI лишається описовою метрикою й **не є критерієм**",
+     "надійність доводиться критерієм RDI",
+     "tests/test_hypotheses_are_stated_once.py::TestTheCodeTestsWhatIsDeclared",
+     "a document offers RDI as proof of the hypotheses"),
+
     # the hypotheses drifting apart across files again
     ("HYPOTHESES.md",
      "sidedness: one-sided",

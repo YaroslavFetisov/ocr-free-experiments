@@ -164,6 +164,43 @@ class TestTheCodeTestsWhatIsDeclared(unittest.TestCase):
             "no comparison varies only the geometry-aware loss; H2 has no test. "
             "Found: %s" % pairs)
 
+    def test_no_document_presents_rdi_as_a_criterion(self):
+        """RDI must not be offered as proof anywhere.
+
+        HYPOTHESES.md excludes RDI from the criteria: the evaluator reports
+        rdi_denominator_valid = false on this data, because L1 reads better
+        than L0 and the denominator F1(L0) is depressed by vision dropout.
+        Reporting RDI descriptively is fine and the roadmap does it. Naming it
+        as the metric that proves the hypotheses is not, and the top of
+        ROADMAP.md was still promising exactly that while its own Stage 5
+        section said the denominator is invalid.
+        """
+        proof = re.compile(
+            r"доведенн|довести|критері[йїєю]|підтвердженн|підтвердити|"
+            r"proves|criterion|criteria", re.IGNORECASE)
+        # A line may name RDI and "criterion" together in order to deny the link.
+        denial = re.compile(
+            r"не входить|не є критері|не інтерпретов|не презентувати|"
+            r"НЕ можна|спирал|переформульован|не визначен|"
+            r"not a criterion|do not present", re.IGNORECASE)
+        offenders = []
+        for name in OTHER_DOCS:
+            lines = _read(os.path.join(ROOT, name)).splitlines()
+            for index, line in enumerate(lines):
+                if "RDI" not in line or not proof.search(line):
+                    continue
+                # A disclaimer may sit in the neighbouring lines of the same
+                # paragraph, so judge the sentence, not the physical line.
+                window = " ".join(lines[max(0, index - 2):index + 3])
+                if denial.search(window):
+                    continue
+                offenders.append("%s:%d: %s" % (name, index + 1, line.strip()[:120]))
+        self.assertEqual(
+            [], offenders,
+            "RDI is named as proof of the hypotheses, but HYPOTHESES.md "
+            "excludes it and the evaluator flags the denominator invalid:\n%s"
+            % "\n".join(offenders))
+
 
 if __name__ == "__main__":
     unittest.main()
