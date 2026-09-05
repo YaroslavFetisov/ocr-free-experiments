@@ -222,6 +222,25 @@ MUTATIONS = [
      "tests/test_notebook_records.py::TestNotebooksAreEnglishOnly",
      "Ukrainian text enters a notebook"),
 
+    # the hypotheses drifting apart across files again
+    ("HYPOTHESES.md",
+     "sidedness: one-sided",
+     "sidedness: two-sided",
+     "tests/test_hypotheses_are_stated_once.py::TestTheCodeTestsWhatIsDeclared",
+     "declared sidedness stops matching the code"),
+
+    ("README.md",
+     "* **$H_1$** — цільова крос-модальна адаптація дає вищу якість вилучення на",
+     "* **$H_1$** — при p < 0.01 і розриві 10-15 п.п. адаптація дає вищу якість на",
+     "tests/test_hypotheses_are_stated_once.py::TestOneCanonicalStatement",
+     "a second document restates the criteria"),
+
+    ("runners/compare_all_models.py",
+     '    ("H2: GeoLoss vs StandardLoRA", "3_Qwen2VL_StandardLoRA", "5_Qwen2VL_GeoLoss"),\n',
+     "",
+     "tests/test_hypotheses_are_stated_once.py::TestTheCodeTestsWhatIsDeclared",
+     "the only comparison isolating the loss disappears"),
+
     # the module headers drifting away from the code again
     ("src/models/train_full_method.py",
      "- Dataset: SROIE Task 3, with bounding box supervision from its union boxes",

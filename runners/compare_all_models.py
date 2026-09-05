@@ -21,6 +21,7 @@ os.chdir(_PROJECT_ROOT)
 
 from src.evaluation.statistical_testing import (
     compute_paired_wilcoxon_test,
+    compute_paired_quality_test,
     compute_bootstrap_rdi_ci,
 )
 
@@ -84,6 +85,10 @@ print("=" * 108)
 comparisons = [
     ("Чи допомогло донавчання: FullMethod vs ZeroShot", "0_Qwen2VL_ZeroShot", "6_Ours_FullMethod"),
     ("H1: FullMethod vs StandardLoRA", "3_Qwen2VL_StandardLoRA", "6_Ours_FullMethod"),
+    # H2 isolates the loss: both sides carry standard language-only LoRA, so the
+    # geometry-aware objective is the only thing that differs. This pair was
+    # missing, which is why H2 had no test at all.
+    ("H2: GeoLoss vs StandardLoRA", "3_Qwen2VL_StandardLoRA", "5_Qwen2VL_GeoLoss"),
     ("Абляція A: FullMethod vs CrossModalLoRA", "4_Qwen2VL_CrossModalLoRA", "6_Ours_FullMethod"),
     ("Абляція B: FullMethod vs GeoLoss", "5_Qwen2VL_GeoLoss", "6_Ours_FullMethod"),
 ]
@@ -99,6 +104,26 @@ for name, bk, mk in comparisons:
     print(f"   падіння: baseline={r['mean_baseline_drop']:+.4f}  метод={r['mean_method_drop']:+.4f}"
           f"  різниця={r['drop_reduction']:+.4f}")
     print(f"   W={r['statistic']:.1f}  p={r['p_value']:.4e}  значуще@0.01={r['significant_at_01']}")
+
+print()
+print("=" * 108)
+print("ОГОЛОШЕНИЙ ТЕСТ (HYPOTHESES.md): парний Вілкоксон на абсолютній якості, ANLS")
+print("=" * 108)
+print("Падіння вище показане описово: воно зменшується і тоді, коли модель гірше")
+print("читає чистий скан, тому критерієм гіпотези не є.")
+for name, bk, mk in comparisons:
+    if bk not in data or mk not in data:
+        continue
+    levels = ["L3"] if name.startswith("H2") else ["L1", "L2", "L3"]
+    r = compute_paired_quality_test(data[bk]["detailed_samples"],
+                                    data[mk]["detailed_samples"],
+                                    metric="anls", levels=levels)
+    stats[name + " [ANLS]"] = r
+    print(f"\n{name}   рівні={'+'.join(r['levels'])}")
+    print(f"   N пар={r['n_paired_total']}  ефективне N={r['effective_n']}  нічиїх={r['n_ties']}")
+    print(f"   ANLS: база={r['mean_baseline']:.4f}  метод={r['mean_method']:.4f}"
+          f"  приріст={r['improvement']:+.4f}")
+    print(f"   W={r['statistic']:.1f}  p={r['p_value']:.4e}  значуще@0.05={r['significant_at_05']}")
 
 print()
 print("Bootstrap 95% CI для RDI_L3")
