@@ -209,18 +209,23 @@ class TestStage4GeometryLoss(unittest.TestCase):
             self.assertIn("giou_loss", res)
 
     def test_full_method_training_dry_run(self):
-        out_dir = "results/checkpoints/test_full_method_dry_run"
-        res = train_full_method_with_geometry_loss(
-            output_dir=out_dir,
-            epochs=2,
-            batch_size=2,
-            lambda_max=0.1,
-            e_warmup=2.0,
-            dry_run=True
-        )
-        self.assertEqual(res["loss_configuration"]["lambda_max"], 0.1)
-        self.assertLess(res["training_metrics"]["gradient_norm_max"], 1.0)
-        self.assertTrue(os.path.exists(os.path.join(out_dir, "full_method_training_info.json")))
+        # Temporary directory: a dry run writes stubs, and stubs left in
+        # results/checkpoints/ are indistinguishable from trained models by name alone.
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "full_method_dry_run")
+            res = train_full_method_with_geometry_loss(
+                output_dir=out_dir,
+                epochs=2,
+                batch_size=2,
+                lambda_max=0.1,
+                e_warmup=2.0,
+                dry_run=True
+            )
+            self.assertEqual(res["loss_configuration"]["lambda_max"], 0.1)
+            self.assertLess(res["training_metrics"]["gradient_norm_max"], 1.0)
+            self.assertTrue(os.path.exists(
+                os.path.join(out_dir, "full_method_training_info.json")))
 
     def test_extractors(self):
         extractor_geo = Qwen2VLGeoLossExtractor()

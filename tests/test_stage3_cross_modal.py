@@ -103,7 +103,12 @@ class TestStage3CrossModal(unittest.TestCase):
         self.assertIsInstance(grad_flow_none, dict)
 
     def test_stage3_targeted_lora_dry_run(self):
-        out_dir = "results/checkpoints/test_stage3_dry_run"
+        # Temporary directory: a dry run writes stubs, and stubs left in
+        # results/checkpoints/ are indistinguishable from trained models by name alone.
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out_dir = os.path.join(tmp.name, "stage3_dry_run")
         res = train_targeted_cross_modal_lora(
             output_dir=out_dir,
             epochs=2,

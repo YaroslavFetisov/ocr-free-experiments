@@ -58,15 +58,20 @@ class TestModelAdaptersAndTraining(unittest.TestCase):
             pass
 
     def test_baseline_lora_training_dry_run(self):
-        out_dir = "results/checkpoints/test_dry_run"
-        res = train_baseline_lora(
-            output_dir=out_dir,
-            epochs=1,
-            batch_size=1,
-            dry_run=True
-        )
-        self.assertEqual(res, out_dir)
-        self.assertTrue(os.path.exists(out_dir))
+        # A temporary directory, not results/checkpoints/. Tests that write into the
+        # real checkpoint tree leave stub directories behind that look like trained
+        # models until you check their size.
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "baseline_dry_run")
+            res = train_baseline_lora(
+                output_dir=out_dir,
+                epochs=1,
+                batch_size=1,
+                dry_run=True
+            )
+            self.assertEqual(res, out_dir)
+            self.assertTrue(os.path.exists(out_dir))
 
 
 class TestMemoryUtils(unittest.TestCase):

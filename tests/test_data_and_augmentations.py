@@ -99,11 +99,16 @@ class TestDegradationPipeline(unittest.TestCase):
         np.testing.assert_array_equal(np.array(res1), np.array(res2))
 
     def test_grid_generation(self):
-        grid_path = "experiments/results/test_grid.png"
-        saved = generate_degradation_grid(self.test_img, output_path=grid_path)
-        self.assertTrue(os.path.exists(saved))
-        if os.path.exists(grid_path):
-            os.remove(grid_path)
+        # A temporary directory, not a path inside the repository. This wrote to
+        # "experiments/results/" -- a path left from when the working directory was
+        # the parent of the project -- and since the project root IS experiments/,
+        # every run recreated a stray experiments/experiments/results/ tree. The file
+        # was cleaned up; the directories were not.
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            grid_path = os.path.join(tmp, "test_grid.png")
+            saved = generate_degradation_grid(self.test_img, output_path=grid_path)
+            self.assertTrue(os.path.exists(saved))
 
 
 class TestDatasetAndParsers(unittest.TestCase):
