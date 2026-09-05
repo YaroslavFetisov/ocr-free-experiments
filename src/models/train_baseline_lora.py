@@ -94,23 +94,42 @@ def train_baseline_lora(
     """
     Trains the standard LoRA baseline on clean SROIE data and exports adapter weights.
     """
-    if not _TORCH_AVAILABLE:
-        if dry_run:
-            print("[DRY RUN] PyTorch not detected. Simulating training pipeline setup.")
-            os.makedirs(output_dir, exist_ok=True)
-            info_path = os.path.join(output_dir, "training_info.json")
-            import json
-            with open(info_path, "w") as f:
-                json.dump({
-                    "model": model_name_or_path,
-                    "epochs": epochs,
-                    "effective_batch_size": batch_size * gradient_accumulation_steps,
-                    "learning_rate": learning_rate,
-                    "target_modules": ["q_proj", "v_proj", "k_proj", "o_proj"],
-                    "status": "dry_run_completed"
-                }, f, indent=2)
-            return output_dir
+    if not _TORCH_AVAILABLE and not dry_run:
         raise RuntimeError("PyTorch and Transformers are required for model fine-tuning.")
+
+    if dry_run:
+        # One branch, matching train_targeted_lora.py and train_full_method.py. There
+        # used to be two: this one, reachable only when PyTorch was missing, and a
+        # second early return further down for when it was present -- so what a dry run
+        # produced depended on whether torch happened to be installed. The old branch
+        # also wrote training_info.json, the filename a real run produces, which made a
+        # dry-run directory read as a trained checkpoint.
+        print("[BASELINE - DRY RUN] No training is performed and no weights are produced.")
+        print("Reporting only the configuration that is known without running the model.")
+        os.makedirs(output_dir, exist_ok=True)
+        dry_run_config = {
+            "model_name_or_path": model_name_or_path,
+            "architecture": "Qwen2-VL-2B-Instruct (Standard LoRA baseline)",
+            "lora_hyperparameters": {
+                "r": lora_r,
+                "alpha": lora_alpha,
+                "dropout": lora_dropout,
+                "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj"]
+            },
+            "planned_training": {
+                "epochs": epochs,
+                "effective_batch_size": batch_size * gradient_accumulation_steps,
+                "learning_rate": learning_rate
+            },
+            "status": "DRY_RUN_NO_TRAINING_PERFORMED",
+            "measured_metrics": None
+        }
+        with open(os.path.join(output_dir, "baseline_dry_run_config.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(dry_run_config, f, indent=2)
+        print(f"[DRY RUN] Configuration written to: {output_dir}/baseline_dry_run_config.json")
+        print("[DRY RUN] No adapter weights exist. Run without --dry_run to train.")
+        return output_dir
 
     os.makedirs(output_dir, exist_ok=True)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -184,10 +203,6 @@ def train_baseline_lora(
         shuffle=False,
         collate_fn=collator
     )
-
-    if dry_run:
-        print("[DRY RUN] Initialized dataset and processor successfully. Skipping GPU training loop.")
-        return output_dir
 
     # 4. Load 4-bit Quantized Model with SDPA attention
     quant_config = None

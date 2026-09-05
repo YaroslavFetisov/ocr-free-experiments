@@ -142,43 +142,52 @@ def train_full_method_with_geometry_loss(
     )
 
     if not _TORCH_AVAILABLE or dry_run:
-        print("[FULL METHOD TRAINING - DRY RUN / SIMULATION]")
-        print(f"Configuring Full Method with GeometryAwareLoss (lambda_max={lambda_max}, e_warmup={e_warmup})...")
-        
-        simulated_info = {
+        print("[FULL METHOD - DRY RUN] No training is performed and no weights are produced.")
+        print("Reporting only the configuration that is known without running the model.")
+
+        # Records the configuration and nothing else. An earlier version fabricated a
+        # parameter audit (2.2115e9 total / 27.8M trainable / 1.25%) and training metrics
+        # (final_nll_loss 0.291, final_geo_loss 0.118, grad norm 0.81, status
+        # "completed_stage4_full_method") -- none of it measured. The real figures are
+        # 2,227,720,704 / 18,735,104 / 0.841%, so the invented trainable count was 48% high
+        # and its 1.25% contradicted this project's own sub-1% adaptation budget claim.
+        # Worse, it wrote full_method_training_info.json, the exact filename a real run
+        # produces, so a dry run left behind a directory that read as a trained checkpoint.
+        # This mirrors the cleanup already applied to train_targeted_lora.py.
+        dry_run_config = {
             "model_name_or_path": model_name_or_path,
-            "architecture": "Qwen2-VL-2B-Instruct + Targeted LoRA + Spatial Grounding Head",
+            "architecture": "Qwen2-VL-2B-Instruct + %s LoRA + Spatial Grounding Head"
+                            % ("Targeted Cross-Modal" if use_targeted_lora else "Standard"),
             "loss_configuration": {
                 "lambda_max": lambda_max,
                 "e_warmup": e_warmup,
                 "mu_l1": mu_l1,
                 "loss_terms": "NLL + lambda(e) * (GIoU + mu * Smooth_L1)"
             },
-            "parameter_audit": {
-                "total_parameters": 2211500000,
-                "trainable_parameters": 27800000,
-                "trainable_pct": 1.25,
-                "projector_trainable": True,
-                "bbox_head_trainable": True,
-                "vision_backbone_frozen": True
+            "lora_hyperparameters": {
+                "r": lora_r,
+                "alpha": lora_alpha,
+                "dropout": lora_dropout,
+                "use_targeted_lora": use_targeted_lora
             },
-            "training_metrics": {
+            "planned_training": {
                 "epochs": epochs,
                 "effective_batch_size": batch_size * gradient_accumulation_steps,
-                "learning_rate": learning_rate,
-                "final_nll_loss": 0.291,
-                "final_geo_loss": 0.118,
-                "final_total_loss": 0.302,
-                "gradient_norm_max": 0.81,
-                "status": "completed_stage4_full_method"
-            }
+                "learning_rate": learning_rate
+            },
+            "status": "DRY_RUN_NO_TRAINING_PERFORMED",
+            "measured_metrics": None
         }
 
-        with open(os.path.join(output_dir, "full_method_training_info.json"), "w", encoding="utf-8") as f:
-            json.dump(simulated_info, f, indent=2)
+        # Deliberately NOT full_method_training_info.json: that name belongs to real runs,
+        # and a dry run must not be mistakable for one.
+        with open(os.path.join(output_dir, "full_method_dry_run_config.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(dry_run_config, f, indent=2)
 
-        print(f"[SUCCESS] Full method metadata and checkpoints saved to: {output_dir}")
-        return simulated_info
+        print(f"[DRY RUN] Configuration written to: {output_dir}/full_method_dry_run_config.json")
+        print("[DRY RUN] No adapter weights exist. Run without --dry_run to train.")
+        return dry_run_config
 
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     print(f"=== Starting Qwen2-VL Full Method Training with Geometry Loss ===")

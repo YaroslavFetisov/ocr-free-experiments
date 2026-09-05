@@ -209,6 +209,16 @@ class TestStage4GeometryLoss(unittest.TestCase):
             self.assertIn("giou_loss", res)
 
     def test_full_method_training_dry_run(self):
+        """A dry run trains nothing, so it must report nothing it did not measure.
+
+        The previous version asserted `training_metrics.gradient_norm_max < 1.0` on a
+        run that performs no backward pass: the value was a hardcoded 0.81, alongside
+        an invented parameter audit claiming 27.8M trainable parameters at 1.25% --
+        against the real 18,735,104 at 0.841%, and contradicting this project's own
+        sub-1% adaptation budget claim. The test passed, which is what kept the
+        fabrication in place. It now asserts the opposite: that no measurement is
+        reported, and that no filename belonging to a real run is produced.
+        """
         # Temporary directory: a dry run writes stubs, and stubs left in
         # results/checkpoints/ are indistinguishable from trained models by name alone.
         import tempfile
@@ -222,10 +232,23 @@ class TestStage4GeometryLoss(unittest.TestCase):
                 e_warmup=2.0,
                 dry_run=True
             )
+            # configuration is known without running anything, so it may be reported
             self.assertEqual(res["loss_configuration"]["lambda_max"], 0.1)
-            self.assertLess(res["training_metrics"]["gradient_norm_max"], 1.0)
+            self.assertEqual(res["planned_training"]["epochs"], 2)
+
+            # nothing measured may be reported
+            self.assertEqual(res["status"], "DRY_RUN_NO_TRAINING_PERFORMED")
+            self.assertIsNone(res["measured_metrics"])
+            self.assertNotIn("training_metrics", res)
+            self.assertNotIn("parameter_audit", res)
+
+            # and the dry run must not be mistakable for a trained checkpoint
             self.assertTrue(os.path.exists(
+                os.path.join(out_dir, "full_method_dry_run_config.json")))
+            self.assertFalse(os.path.exists(
                 os.path.join(out_dir, "full_method_training_info.json")))
+            self.assertFalse(os.path.exists(
+                os.path.join(out_dir, "adapter_model.safetensors")))
 
     def test_extractors(self):
         extractor_geo = Qwen2VLGeoLossExtractor()
