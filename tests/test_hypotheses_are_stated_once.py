@@ -28,8 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CANON = os.path.join(ROOT, "HYPOTHESES.md")
 
 # Files that discuss the hypotheses but must not restate their numeric criteria.
-OTHER_DOCS = ["README.md", "ROADMAP.md", "AGENTS.md", "METHOD_DEFINITION_AUDIT.md",
-              "PROGRESS.md", "TRAINING_CONTRACT.md"]
+OTHER_DOCS = ["README.md", "ROADMAP.md", "AGENTS.md", "METHOD_CRITERIA.md",
+              "DECISIONS.md", "TRAINING_CONTRACT.md"]
 
 FIELDS = ["primary_metric", "primary_levels", "test", "sidedness", "alpha",
           "parameter_budget_pct", "effect_size_floor"]

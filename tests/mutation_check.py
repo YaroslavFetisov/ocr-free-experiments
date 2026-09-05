@@ -222,6 +222,19 @@ MUTATIONS = [
      "tests/test_notebook_records.py::TestNotebooksAreEnglishOnly",
      "Ukrainian text enters a notebook"),
 
+    # documents growing back, or losing the line that says what they are for
+    ("DECISIONS.md",
+     "> **Призначення:** рішення та обмеження, не очевидні з коду",
+     "> рішення та обмеження, не очевидні з коду",
+     "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
+     "a document stops declaring its own job"),
+
+    ("METHOD_CRITERIA.md",
+     "> **Призначення:** академічні критерії «методу навчання»",
+     "> **Призначення:** наукова специфікація методу",
+     "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
+     "two documents claim the same job"),
+
     # the hypotheses drifting apart across files again
     ("HYPOTHESES.md",
      "sidedness: one-sided",
