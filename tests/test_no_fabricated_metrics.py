@@ -34,15 +34,68 @@ FABRICATION_SWITCHES = {"simulation_mode", "simulate", "is_mock", "mock_mode",
                         "placeholder_mode", "fake_metrics"}
 
 
-def _source_files():
-    for base in ("src", "runners"):
+def _walk(bases):
+    for base in bases:
         for dirpath, _dirnames, filenames in os.walk(os.path.join(ROOT, base)):
-            if "__pycache__" in dirpath or os.sep + "tools" in dirpath:
+            if "__pycache__" in dirpath:
                 continue
             for name in sorted(filenames):
                 if name.endswith(".py"):
                     full = os.path.join(dirpath, name)
                     yield os.path.relpath(full, ROOT).replace("\\", "/"), full
+
+
+def _source_files():
+    """Everything shipped as part of the pipeline."""
+    return _walk(("src", "runners"))
+
+
+def _string_bindings(tree):
+    """Names bound to a string literal anywhere in the module.
+
+    The scripts under audit never pass the path inline -- they assign
+    `info_path = "results/.../full_method_training_info.json"` first and open
+    the name. A detector that only reads literals inside the open() call passes
+    on both of them, which is how this test first came out green.
+    """
+    bound = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) \
+                and isinstance(node.value.value, str):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bound[target.id] = node.value.value
+    return bound
+
+
+def _write_targets(tree):
+    """Paths handed to open(..., 'w'), resolving simple string variables."""
+    bound = _string_bindings(tree)
+    targets = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = None
+        if isinstance(node.func, ast.Name):
+            name = node.func.id
+        elif isinstance(node.func, ast.Attribute):
+            name = node.func.attr
+        if name != "open" or not node.args:
+            continue
+        mode = ""
+        for kw in node.keywords:
+            if kw.arg == "mode" and isinstance(kw.value, ast.Constant):
+                mode = str(kw.value.value)
+        if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
+            mode = str(node.args[1].value)
+        if "w" not in mode and "a" not in mode:
+            continue
+        for sub in ast.walk(node.args[0]):
+            if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                targets.append((node.lineno, sub.value))
+            elif isinstance(sub, ast.Name) and sub.id in bound:
+                targets.append((node.lineno, bound[sub.id]))
+    return targets
 
 
 def is_simulated(payload):
@@ -126,6 +179,55 @@ class TestNoHardcodedScoreTables(unittest.TestCase):
             offenders, [],
             "a literal table of per-level scores -- the only reason to write one "
             "is to emit numbers nothing measured:\n  " + "\n  ".join(offenders))
+
+
+class TestNothingRewritesArtifactsFromLiterals(unittest.TestCase):
+    """A script that types a result out by hand is the same defect by another route.
+
+    src/tools/ collected one-off scripts from a single debugging day.
+    `sync_real_training_info.py` wrote a hand-typed full_method_training_info.json
+    -- epoch losses, geometry losses and hyperparameters as literals -- over the
+    file the trainer produces, declaring learning_rate 2e-4 and dropout 0.05
+    against the 1e-4 and 0.10 the code actually trains with. `fix_nb01.py`
+    rewrote a notebook cell from a hardcoded list of source lines, including the
+    `simulation_mode=False` argument that no longer exists.
+
+    Both write into the record. Only the run that measured something may write
+    what it measured.
+    """
+
+    TRAINERS = {
+        "src/models/train_baseline_lora.py",
+        "src/models/train_targeted_lora.py",
+        "src/models/train_full_method.py",
+    }
+
+    def test_only_the_trainers_write_a_training_info_file(self):
+        offenders = []
+        for rel, full in _walk(("src", "runners")):
+            if rel in self.TRAINERS:
+                continue
+            with open(full, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for lineno, target in _write_targets(tree):
+                if "training_info" in target:
+                    offenders.append("%s:%d %s" % (rel, lineno, target))
+        self.assertEqual(
+            offenders, [],
+            "writes a training record it did not produce:\n  " + "\n  ".join(offenders))
+
+    def test_no_script_rewrites_a_notebook(self):
+        offenders = []
+        for rel, full in _walk(("src", "runners")):
+            with open(full, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for lineno, target in _write_targets(tree):
+                if target.endswith(".ipynb"):
+                    offenders.append("%s:%d %s" % (rel, lineno, target))
+        self.assertEqual(
+            offenders, [],
+            "rewrites a notebook from hardcoded source lines, which silently "
+            "reverts whatever the notebook actually says:\n  " + "\n  ".join(offenders))
 
 
 class TestSimulatedArtifactsAreRecognised(unittest.TestCase):

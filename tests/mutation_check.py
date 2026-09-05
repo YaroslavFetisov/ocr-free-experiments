@@ -182,6 +182,27 @@ MUTATIONS = [
      "tests/test_no_fabricated_metrics.py::TestNoHardcodedScoreTables",
      "hardcoded per-level score table returns"),
 
+    # a script that types an artifact out by hand coming back
+    ("src/evaluation/run_baselines.py",
+     "def run_baseline_benchmark(",
+     'def _sync_training_info():\n'
+     '    info_path = "results/checkpoints/x/full_method_training_info.json"\n'
+     '    with open(info_path, "w", encoding="utf-8") as f:\n'
+     '        f.write("{}")\n\n\n'
+     "def run_baseline_benchmark(",
+     "tests/test_no_fabricated_metrics.py::TestNothingRewritesArtifactsFromLiterals",
+     "a script writes a training record it did not produce"),
+
+    ("src/evaluation/run_baselines.py",
+     'if __name__ == "__main__":',
+     'def _fix_notebook():\n'
+     '    nb_path = "notebooks/01_baseline_training_and_eval.ipynb"\n'
+     '    with open(nb_path, "w", encoding="utf-8") as f:\n'
+     '        f.write("{}")\n\n\n'
+     'if __name__ == "__main__":',
+     "tests/test_no_fabricated_metrics.py::TestNothingRewritesArtifactsFromLiterals",
+     "a script rewrites a notebook from hardcoded lines"),
+
     # the second import root coming back
     ("src/models/train_baseline_lora.py",
      "from src.models.memory_utils import maybe_trim_cuda_cache",
