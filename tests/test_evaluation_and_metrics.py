@@ -261,17 +261,18 @@ class TestNotebookAndCodeIntegrity(unittest.TestCase):
                                             f"Notebook {nb_file} Cell {idx} assigns {target.id} = True!"
                                         )
 
-    def test_run_baselines_defaults_to_non_simulated(self):
+    def test_run_baselines_cannot_be_asked_to_invent_predictions(self):
+        """This used to assert the simulation flag *defaulted* to False.
+
+        That pinned a default one keystroke away from writing fabricated numbers
+        into results/baseline_metrics.json under a real run's filename and
+        schema. The switch is gone; see tests/test_no_fabricated_metrics.py.
+        """
         import inspect
         from src.evaluation.run_baselines import run_baseline_benchmark
 
         sig = inspect.signature(run_baseline_benchmark)
-        self.assertIn("simulation_mode", sig.parameters)
-        self.assertIs(
-            sig.parameters["simulation_mode"].default,
-            False,
-            "run_baseline_benchmark must default to simulation_mode=False!"
-        )
+        self.assertNotIn("simulation_mode", sig.parameters)
 
 
 

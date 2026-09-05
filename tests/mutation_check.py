@@ -167,6 +167,21 @@ MUTATIONS = [
      "tests/test_parameter_audit_schema.py",
      "consumer hedges between two field names again"),
 
+    # the benchmark regaining the ability to invent its own numbers
+    ("src/evaluation/run_baselines.py",
+     "    limit_per_level: Optional[int] = None\n) -> Dict[str, Any]:",
+     "    limit_per_level: Optional[int] = None,\n"
+     "    simulation_mode: bool = False\n) -> Dict[str, Any]:",
+     "tests/test_no_fabricated_metrics.py::TestNoFabricationSwitch",
+     "simulation switch returns to the benchmark"),
+
+    ("src/evaluation/run_baselines.py",
+     '    print(f"Loaded {len(metadata)} evaluation samples',
+     '    _target_f1 = {"L0": 0.958, "L1": 0.892, "L2": 0.784, "L3": 0.695}\n'
+     '    print(f"Loaded {len(metadata)} evaluation samples',
+     "tests/test_no_fabricated_metrics.py::TestNoHardcodedScoreTables",
+     "hardcoded per-level score table returns"),
+
     # the second import root coming back
     ("src/models/train_baseline_lora.py",
      "from src.models.memory_utils import maybe_trim_cuda_cache",

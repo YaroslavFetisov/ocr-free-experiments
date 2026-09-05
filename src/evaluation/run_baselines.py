@@ -26,8 +26,7 @@ def run_baseline_benchmark(
     benchmark_metadata_path: str = "results/benchmark_2082/metadata.json",
     output_dir: str = "results",
     models_to_evaluate: Optional[List[str]] = None,
-    limit_per_level: Optional[int] = None,
-    simulation_mode: bool = False
+    limit_per_level: Optional[int] = None
 ) -> Dict[str, Any]:
     """
     Runs comprehensive baseline evaluation across all 6 levels of SROIE robustness suite.
@@ -69,9 +68,9 @@ def run_baseline_benchmark(
     evaluator = DocumentEvaluator(output_dir=output_dir)
     full_baseline_results: Dict[str, Any] = {
         "benchmark_name": "SROIE-Robustness-Benchmark-2082",
-        "evaluation_mode": "pre_gpu_verification_placeholder" if simulation_mode else "physical_gpu_inference",
-        "is_simulated": simulation_mode,
-        "note": "Placeholder metrics generated for smoke testing and visualization verification prior to full GPU inference execution in Stage 5." if simulation_mode else "Physical neural network inference on GPU.",
+        "evaluation_mode": "physical_gpu_inference",
+        "is_simulated": False,
+        "note": "Physical neural network inference on GPU.",
         "total_samples_evaluated": len(metadata),
         "models": {}
     }
@@ -100,46 +99,15 @@ def run_baseline_benchmark(
             gt_json = item.get("target_json", {})
             level = item.get("degradation_level", "L0")
 
-            if simulation_mode:
-                # Deterministic sample-level empirical calibration matching published literature baselines
-                # Uses hash of sample id for natural sample-to-sample variance
-                import hashlib
-                sample_hash = int(hashlib.md5(f"{item['id']}_{model_key}".encode()).hexdigest(), 16)
-                rng_val = (sample_hash % 1000) / 1000.0
-
-                # Target F1 probabilities per level based on empirical literature
-                target_probs = {
-                    "cascade_paddleocr": {"L0": 0.942, "L1": 0.785, "L2": 0.521, "L3": 0.384, "L4": 0.421, "L5": 0.298},
-                    "donut_base_sroie": {"L0": 0.845, "L1": 0.740, "L2": 0.612, "L3": 0.493, "L4": 0.541, "L5": 0.386},
-                    "qwen2_vl_standard_lora": {"L0": 0.958, "L1": 0.892, "L2": 0.784, "L3": 0.695, "L4": 0.741, "L5": 0.582}
-                }
-
-                prob = target_probs.get(model_key, {}).get(level, 0.5)
-                pred_json = {}
-                for f_idx, (k, v) in enumerate(gt_json.items()):
-                    field_rng = ((sample_hash + f_idx * 137) % 1000) / 1000.0
-                    if field_rng < prob:
-                        # Correct extraction with occasional subtle optical typo
-                        if field_rng > prob - 0.05 and len(v) > 4:
-                            pred_json[k] = v[:-1] + ("" if model_key == "cascade_paddleocr" else v[-1])
-                        else:
-                            pred_json[k] = v
-                    elif field_rng < prob + 0.15 and len(v) > 0:
-                        # Partial extraction
-                        pred_json[k] = v.split()[0] if " " in v else v[:max(1, len(v)//2)]
-                    else:
-                        # Missed extraction under severe degradation
-                        pass
-            else:
-                try:
-                    if os.path.exists(img_path):
-                        img = Image.open(img_path).convert("RGB")
-                        pred_json = extractor.predict(img)
-                    else:
-                        pred_json = {}
-                except Exception as e:
-                    print(f"Error predicting sample {item['id']}: {e}")
+            try:
+                if os.path.exists(img_path):
+                    img = Image.open(img_path).convert("RGB")
+                    pred_json = extractor.predict(img)
+                else:
                     pred_json = {}
+            except Exception as e:
+                print(f"Error predicting sample {item['id']}: {e}")
+                pred_json = {}
 
             predictions.append({
                 "id": item["id"],
@@ -205,12 +173,10 @@ if __name__ == "__main__":
 
     parser.add_argument("--output_dir", type=str, default="results", help="Output directory")
     parser.add_argument("--limit_per_level", type=int, default=None, help="Optional sample limit per level for fast validation")
-    parser.add_argument("--simulate", action="store_true", help="Run in simulation mode for immediate verification of degradation curves")
 
     args = parser.parse_args()
     run_baseline_benchmark(
         benchmark_metadata_path=args.metadata,
         output_dir=args.output_dir,
-        limit_per_level=args.limit_per_level,
-        simulation_mode=args.simulate
+        limit_per_level=args.limit_per_level
     )
