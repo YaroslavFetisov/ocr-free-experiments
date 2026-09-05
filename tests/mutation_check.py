@@ -67,6 +67,45 @@ MUTATIONS = [
      "if False:",
      "tests/test_split_utils_and_statistical_testing.py",
      "adaptive sharpness branch disabled"),
+
+    # the declared configuration drifting away from the code, which is exactly what
+    # base_training.yaml did for as long as it existed
+    ("configs/base_training.yaml",
+     "num_train_epochs: 6",
+     "num_train_epochs: 8",
+     "tests/test_config_matches_code.py",
+     "declared epochs drift away from the code"),
+
+    ("configs/base_training.yaml",
+     "lora_dropout: 0.10",
+     "lora_dropout: 0.05",
+     "tests/test_config_matches_code.py",
+     "declared LoRA dropout drifts"),
+
+    ("configs/base_training.yaml",
+     "learning_rate: 1.0e-4",
+     "learning_rate: 2.0e-4",
+     "tests/test_config_matches_code.py",
+     "declared learning rate drifts"),
+
+    ("configs/base_training.yaml",
+     '    - "L3"\n  benchmark_degradation_levels:',
+     '    - "L3"\n    - "L4"\n  benchmark_degradation_levels:',
+     "tests/test_config_matches_code.py",
+     "L4 declared as a training level"),
+
+    # the fabricated dry-run payload returning, in either trainer that had it
+    ("src/models/train_full_method.py",
+     '"status": "DRY_RUN_NO_TRAINING_PERFORMED",',
+     '"training_metrics": {"gradient_norm_max": 0.81}, "status": "completed",',
+     "tests/test_stage4_geometry_loss.py",
+     "fabricated dry-run metrics return"),
+
+    ("src/models/train_full_method.py",
+     'os.path.join(output_dir, "full_method_dry_run_config.json")',
+     'os.path.join(output_dir, "full_method_training_info.json")',
+     "tests/test_stage4_geometry_loss.py",
+     "dry run writes the filename of a real run"),
 ]
 
 

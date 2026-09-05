@@ -1,5 +1,21 @@
 # Base Training Configuration for OCR-free VLM Document AI
 # Model: Qwen2-VL-2B-Instruct with Targeted Cross-Modal LoRA and Geometry-Aware Loss
+#
+# WHAT THIS FILE IS. A declared record of the hyperparameters the experiments run
+# with. The trainers carry the same values as function defaults and do not read
+# this file at runtime, so it is documentation -- but documentation that cannot
+# drift: tests/test_config_matches_code.py compares every value below against
+# inspect.signature() of the three training functions and fails if they diverge.
+#
+# WHY IT IS WORTH KEEPING. lambda_max and e_warmup were fixed a priori here, before
+# the experiments ran, and no sweep over them was performed. That is a limitation of
+# the study, and this file is the evidence that the values were pre-registered rather
+# than chosen after seeing results.
+#
+# WHAT IT USED TO SAY. Four values were wrong against the code for as long as the
+# file existed: 8 epochs (6), batch size 2 (1), learning rate 2.0e-4 (1e-4) and
+# lora_dropout 0.05 (0.10). A reviewer reading it would have reported four incorrect
+# hyperparameters. The test now makes that impossible.
 
 experiment:
   name: "qwen2_vl_2b_targeted_lora_geoloss"
@@ -11,7 +27,7 @@ experiment:
 model:
   model_name_or_path: "Qwen/Qwen2-VL-2B-Instruct"
   torch_dtype: "bfloat16"
-  attn_implementation: "sdpa" # Fallback to "sdpa" if FlashAttention-2 is unavailable
+  attn_implementation: "sdpa"
   quantization:
     load_in_4bit: true
     bnb_4bit_quant_type: "nf4"
@@ -24,10 +40,12 @@ model:
 lora:
   r: 16
   lora_alpha: 32
-  lora_dropout: 0.05
+  lora_dropout: 0.10
   bias: "none"
   task_type: "CAUSAL_LM"
-  # Targeted cross-modal adapter modules (LLM Decoder + Modal Projector)
+  # Targeted cross-modal adapter modules (LLM decoder + modal projector).
+  # The Standard LoRA baseline uses the attention projections only -- the first four
+  # entries here -- which is what the ablation isolates.
   target_modules:
     - "q_proj"
     - "k_proj"
@@ -42,36 +60,44 @@ lora:
 loss:
   name: "geometry_aware_loss"
   lambda_max: 0.1
-  e_warmup: 2
+  e_warmup: 2.0
   mu_l1: 1.0
   bbox_coord_scale: 1000.0
 
 training:
-  num_train_epochs: 8
-  per_device_train_batch_size: 2
-  per_device_eval_batch_size: 2
-  gradient_accumulation_steps: 4
-  learning_rate: 2.0e-4
+  num_train_epochs: 6
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 4    # effective batch size = 4
+  learning_rate: 1.0e-4
+  max_length: 1024
+  max_grad_norm: 1.0
   weight_decay: 0.01
   warmup_ratio: 0.05
   lr_scheduler_type: "cosine"
-  gradient_checkpointing: true
-  max_grad_norm: 1.0
-  logging_steps: 10
-  eval_steps: 50
-  save_steps: 100
-  save_total_limit: 3
+  # Merchant-frequency damping: weight = 1 / count(company) ** alpha
+  company_balance_alpha: 0.5
+  # Auxiliary box-regression head, trained from scratch, so it runs slower than the
+  # adapters and is capped outright: min(learning_rate * 0.25, 5e-5).
+  bbox_head_lr_factor: 0.25
+  bbox_head_lr_cap: 5.0e-5
 
 data:
   sroie:
     dataset_name: "sroie"
     train_split: "train"
     test_split: "test"
-  funsd:
-    dataset_name: "funsd"
-    train_split: "train"
-    test_split: "test"
-  degradation_levels:
+  split:
+    val_ratio: 0.15
+    seed: 42
+    giant_threshold: 20
+  # Training samples L0-L3 only. L4 and L5 are held out so that two levels of the
+  # benchmark stay out of distribution; see TRAINING_CONTRACT.md section 3.
+  training_degradation_levels:
+    - "L0"
+    - "L1"
+    - "L2"
+    - "L3"
+  benchmark_degradation_levels:
     - "L0"
     - "L1"
     - "L2"
