@@ -8,12 +8,7 @@ import unittest
 import json
 from PIL import Image
 
-_this_dir = os.path.dirname(os.path.abspath(__file__))
-_exp_dir = os.path.abspath(os.path.join(_this_dir, ".."))
-_root_dir = os.path.abspath(os.path.join(_this_dir, "../.."))
-for p in [_exp_dir, _root_dir]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 try:
     import torch

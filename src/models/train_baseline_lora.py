@@ -32,25 +32,26 @@ try:
 except ImportError:
     _TORCH_AVAILABLE = False
 
-# Local framework imports
-try:
-    from src.data.sroie_parser import SROIEParser
-    from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
-    from src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
-    from src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
-    from src.models.memory_utils import maybe_trim_cuda_cache
-    from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
-    from src.augmentations.degradations import (
-        apply_degradation, apply_reading_prefilter)
-except ImportError:
-    from experiments.src.data.sroie_parser import SROIEParser
-    from experiments.src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
-    from experiments.src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
-    from experiments.src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
-    from experiments.src.models.memory_utils import maybe_trim_cuda_cache
-    from experiments.src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
-    from experiments.src.augmentations.degradations import (
-        apply_degradation, apply_reading_prefilter)
+# This file is both imported and launched by filename, so it resolves the
+# project root (experiments/) from __file__ and puts exactly that one directory
+# on sys.path. One root, one spelling: `src.*`. Adding the parent as well would
+# also make `experiments.src.*` resolve, and then every module would exist twice
+# -- two class objects, two copies of every module-level constant.
+_PROJECT_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+# Local framework imports. Deliberately not wrapped in try/except: if one of
+# these fails, the traceback should name the module that actually broke.
+from src.data.sroie_parser import SROIEParser
+from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
+from src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
+from src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
+from src.models.memory_utils import maybe_trim_cuda_cache
+from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
+from src.augmentations.degradations import (
+    apply_degradation, apply_reading_prefilter)
 
 
 # Generative val F1 is measured on 40 samples and carries a standard error of

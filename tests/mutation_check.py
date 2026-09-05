@@ -167,6 +167,28 @@ MUTATIONS = [
      "tests/test_parameter_audit_schema.py",
      "consumer hedges between two field names again"),
 
+    # the second import root coming back
+    ("src/models/train_baseline_lora.py",
+     "from src.models.memory_utils import maybe_trim_cuda_cache",
+     "try:\n"
+     "    from src.models.memory_utils import maybe_trim_cuda_cache\n"
+     "except ImportError:\n"
+     "    from experiments.src.models.memory_utils import maybe_trim_cuda_cache",
+     "tests/test_import_contract.py::TestOneImportRoot",
+     "aliased re-import fallback returns"),
+
+    ("src/models/train_baseline_lora.py",
+     "if _PROJECT_ROOT not in sys.path:\n    sys.path.insert(0, _PROJECT_ROOT)",
+     "pass  # bootstrap removed",
+     "tests/test_import_contract.py",
+     "a path entry point stops preparing sys.path"),
+
+    ("src/models/train_targeted_lora.py",
+     '    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))',
+     '    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))',
+     "tests/test_import_contract.py::TestBootstrapIsUniform",
+     "bootstrap walks above the root again"),
+
     ("src/evaluation/evaluator.py",
      'subset_rdi = calculate_rdi(by_level, base_level="L0")',
      'subset_rdi = {"rdi_l3": (by_level.get("L3", 0.0) / f1_l0 * 100.0)\n'

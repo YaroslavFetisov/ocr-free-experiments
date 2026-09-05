@@ -9,27 +9,14 @@ from unittest import mock
 
 import torch
 
-_this_dir = os.path.dirname(os.path.abspath(__file__))
-_exp_dir = os.path.abspath(os.path.join(_this_dir, ".."))
-_root_dir = os.path.abspath(os.path.join(_this_dir, "../.."))
-for p in [_exp_dir, _root_dir]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-try:
-    from src.models.adapters import (
-        get_standard_lora_config,
-        get_targeted_cross_modal_lora_config
-    )
-    from src.models.train_baseline_lora import train_baseline_lora
-    from src.models.memory_utils import maybe_trim_cuda_cache
-except ImportError:
-    from experiments.src.models.adapters import (
-        get_standard_lora_config,
-        get_targeted_cross_modal_lora_config
-    )
-    from experiments.src.models.train_baseline_lora import train_baseline_lora
-    from experiments.src.models.memory_utils import maybe_trim_cuda_cache
+from src.models.adapters import (
+    get_standard_lora_config,
+    get_targeted_cross_modal_lora_config
+)
+from src.models.train_baseline_lora import train_baseline_lora
+from src.models.memory_utils import maybe_trim_cuda_cache
 
 
 class TestModelAdaptersAndTraining(unittest.TestCase):

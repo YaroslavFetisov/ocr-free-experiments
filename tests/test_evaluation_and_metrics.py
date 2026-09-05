@@ -7,46 +7,23 @@ import sys
 import unittest
 from typing import Dict, Any
 
-# Ensure both experiments directory and project root are in sys.path
-_this_dir = os.path.dirname(os.path.abspath(__file__))
-_exp_dir = os.path.abspath(os.path.join(_this_dir, ".."))
-_root_dir = os.path.abspath(os.path.join(_this_dir, "../.."))
-for p in [_exp_dir, _root_dir]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-try:
-    from src.evaluation.metrics import (
-        calculate_entity_f1,
-        calculate_anls,
-        calculate_ted,
-        calculate_rdi,
-        compute_document_sample_metrics,
-        extract_json_from_response,
-        normalize_text_value
-    )
-    from src.evaluation.evaluator import DocumentEvaluator
-    from src.evaluation.baselines import (
-        CascadePaddleOCRExtractor,
-        DonutDocumentExtractor,
-        Qwen2VLStandardLoRAExtractor
-    )
-except ImportError:
-    from experiments.src.evaluation.metrics import (
-        calculate_entity_f1,
-        calculate_anls,
-        calculate_ted,
-        calculate_rdi,
-        compute_document_sample_metrics,
-        extract_json_from_response,
-        normalize_text_value
-    )
-    from experiments.src.evaluation.evaluator import DocumentEvaluator
-    from experiments.src.evaluation.baselines import (
-        CascadePaddleOCRExtractor,
-        DonutDocumentExtractor,
-        Qwen2VLStandardLoRAExtractor
-    )
+from src.evaluation.metrics import (
+    calculate_entity_f1,
+    calculate_anls,
+    calculate_ted,
+    calculate_rdi,
+    compute_document_sample_metrics,
+    extract_json_from_response,
+    normalize_text_value
+)
+from src.evaluation.evaluator import DocumentEvaluator
+from src.evaluation.baselines import (
+    CascadePaddleOCRExtractor,
+    DonutDocumentExtractor,
+    Qwen2VLStandardLoRAExtractor
+)
 
 
 class TestEvaluationMetrics(unittest.TestCase):
