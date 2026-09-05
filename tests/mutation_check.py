@@ -182,6 +182,19 @@ MUTATIONS = [
      "tests/test_no_fabricated_metrics.py::TestNoHardcodedScoreTables",
      "hardcoded per-level score table returns"),
 
+    # a notebook's stored output drifting away from the cell above it
+    ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     'std_lora_output_dir = \\"results/checkpoints/qwen2_vl_standard_lora\\"',
+     'std_lora_output_dir = \\"results/checkpoints/nb02_elsewhere\\"',
+     "tests/test_notebook_records.py::TestStoredOutputsMatchTheirSource",
+     "cell redirected, its old output left standing"),
+
+    ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     '"## 5. Publication Figures (300 DPI)',
+     '"## 5. \\u0413\\u0440\\u0430\\u0444\\u0456\\u043a\\u0438 (300 DPI)',
+     "tests/test_notebook_records.py::TestNotebooksAreEnglishOnly",
+     "Ukrainian text enters a notebook"),
+
     # the module headers drifting away from the code again
     ("src/models/train_full_method.py",
      "- Dataset: SROIE Task 3, with bounding box supervision from its union boxes",
