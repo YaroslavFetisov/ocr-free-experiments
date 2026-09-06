@@ -1,0 +1,101 @@
+{
+  "question": "does the pooled representation carry field localisation?",
+  "adapter": "results/checkpoints/qwen2_vl_full_method_geoloss",
+  "epochs": 3,
+  "head_lr": 0.001,
+  "backbone": "frozen",
+  "blind_baselines": {
+    "single_mean_box": 1.3544,
+    "per_field_mean_box": 1.1097
+  },
+  "run4_observed_geo_loss": "~1.2, no downward trend over 6 epochs",
+  "history": {
+    "blind": [
+      {
+        "epoch": 1,
+        "train_geo": 0.998067084362156,
+        "held_out_geo": 0.9768975616565773,
+        "train_giou": 0.8658853435349242,
+        "train_l1": 0.13218174082723178
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9702605934099895,
+        "held_out_geo": 0.9735508853835719,
+        "train_giou": 0.836244377131774,
+        "train_l1": 0.13401621627821544
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.9704007550899949,
+        "held_out_geo": 0.9730974185270268,
+        "train_giou": 0.8351150053962368,
+        "train_l1": 0.135285749693758
+      }
+    ],
+    "global": [
+      {
+        "epoch": 1,
+        "train_geo": 0.9744047838976937,
+        "held_out_geo": 0.976925724114363,
+        "train_giou": 0.8370382859606609,
+        "train_l1": 0.13736649793703284
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9662668614744025,
+        "held_out_geo": 0.976413916018638,
+        "train_giou": 0.8369072404420265,
+        "train_l1": 0.12935962103237617
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.9552203910129371,
+        "held_out_geo": 0.9704665875696874,
+        "train_giou": 0.8293658454005963,
+        "train_l1": 0.12585454561234077
+      }
+    ],
+    "image": [
+      {
+        "epoch": 1,
+        "train_geo": 0.9711236705185375,
+        "held_out_geo": 0.9827053072852093,
+        "train_giou": 0.8383123240738272,
+        "train_l1": 0.1328113464447104
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9603380730149345,
+        "held_out_geo": 0.9909327110418906,
+        "train_giou": 0.8286238641660905,
+        "train_l1": 0.13171420884884408
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.959903488948802,
+        "held_out_geo": 0.9660424359224655,
+        "train_giou": 0.8284193426927674,
+        "train_l1": 0.1314841462560346
+      }
+    ]
+  },
+  "scored_on": "held-out, company-disjoint",
+  "final_held_out_geo": {
+    "blind": 0.9730974185270268,
+    "global": 0.9704665875696874,
+    "image": 0.9660424359224655
+  },
+  "final_train_geo": {
+    "blind": 0.9704007550899949,
+    "global": 0.9552203910129371,
+    "image": 0.959903488948802
+  },
+  "verdict": {
+    "global_minus_blind": -0.002630830957339403,
+    "image_minus_blind": -0.007054982604561277,
+    "pooled_input_carries_localisation": false,
+    "image_pooling_would_help": false
+  },
+  "meaningful_margin": 0.01
+}

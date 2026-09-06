@@ -73,6 +73,10 @@ MAX_BATCHES = int(os.environ.get("MAX_BATCHES", "0"))
 MODEL_NAME = os.environ.get("MODEL", "Qwen/Qwen2-VL-2B-Instruct")
 IMAGE_TOKEN_ID = 151655
 FIELDS = ["company", "date", "address", "total"]
+# How much better than the blind head counts as carrying signal. The heads land
+# within a few thousandths of each other, so without a floor the verdict reduces
+# to the sign of noise.
+MARGIN = 0.01
 
 
 def log(message):
@@ -274,9 +278,16 @@ def main():
         "scored_on": "held-out, company-disjoint",
         "final_held_out_geo": final,
         "final_train_geo": final_train,
+        # A margin, not a bare "<". The first version of this block recorded
+        # global_beats_blind = true on a gap of 0.0026 while the printed summary
+        # said the opposite, which is the sort of contradiction a later reader
+        # resolves the wrong way.
+        "meaningful_margin": MARGIN,
         "verdict": {
-            "global_beats_blind": final["global"] < final["blind"],
-            "image_beats_global": final["image"] < final["global"],
+            "global_minus_blind": final["global"] - final["blind"],
+            "image_minus_blind": final["image"] - final["blind"],
+            "pooled_input_carries_localisation": final["global"] < final["blind"] - MARGIN,
+            "image_pooling_would_help": final["image"] < final["global"] - MARGIN,
         },
     }
     os.makedirs(os.path.dirname(OUT_PATH) or ".", exist_ok=True)
