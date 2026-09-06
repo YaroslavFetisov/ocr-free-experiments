@@ -209,10 +209,8 @@ MUTATIONS = [
      "cell redirected, its old output left standing"),
 
     ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
-     '   "outputs": [],\n   "source": [\n    "import os\\n",\n    "import sys\\n",',
-     '   "outputs": [{"output_type": "stream", "name": "stdout",'
-     ' "text": ["Runner helper ready. RUN_TAG = \'run3\'\\n"]}],\n'
-     '   "source": [\n    "import os\\n",\n    "import sys\\n",',
+     "Runner helper ready. RUN_TAG = 'run4'",
+     "Runner helper ready. RUN_TAG = 'run3'",
      "tests/test_notebook_records.py::TestStoredOutputsMatchTheirSource",
      "stored output echoes a stale RUN_TAG"),
 
@@ -234,6 +232,13 @@ MUTATIONS = [
      "> **Призначення:** наукова специфікація методу",
      "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
      "two documents claim the same job"),
+
+    # a trainer going back to counting parameters against its own denominator
+    ("src/models/train_baseline_lora.py",
+     "param_audit = verify_trainable_parameters(peft_model, target_projector_keyword=None)",
+     "param_audit = {'total_params': 1, 'trainable_params': 1, 'trainable_pct': 100.0}",
+     "tests/test_parameter_audit_schema.py::TestEveryTrainerCountsParametersTheSameWay",
+     "a trainer counts parameters inline again"),
 
     # RDI creeping back in as the thing that proves the hypotheses
     ("ROADMAP.md",
@@ -351,18 +356,59 @@ def run(test):
 
 print("%-5s %-52s %s" % ("", "mutation", "result"))
 print("-" * 78)
+def as_written(text, blob):
+    """The anchor spelled with the line endings the file on disk actually uses.
+
+    Anchors are written with "\\n" but a checkout can have CRLF -- git's autocrlf
+    does exactly that on Windows -- and this file reads in binary on purpose, so a
+    multi-line anchor silently stopped matching and its mutation turned into a
+    SKIP. Normalising here keeps the anchors readable and the check honest on
+    either checkout.
+    """
+    if b"\r\n" in blob and "\n" in text:
+        return text.replace("\n", "\r\n").encode("utf-8")
+    return text.encode("utf-8")
+
+
+# A run killed with SIGKILL cannot restore anything -- `finally` does not run --
+# so a crashed run can leave a mutated source behind. That source then makes its
+# own mutation SKIP (its anchor is gone), which used to be silent, so a leftover
+# would sit in the tree looking like a drifted anchor. Detect it before doing
+# anything: the replacement text present where the anchor is absent means the
+# previous run died mid-mutation.
+leftovers = []
+for path, find, repl, _test, what in MUTATIONS:
+    blob = read(path)
+    if as_written(find, blob) not in blob and as_written(repl, blob) in blob:
+        leftovers.append("  %s\n    left mutated by a previous run: %s" % (path, what))
+if leftovers:
+    print("LEFTOVER MUTATIONS IN THE WORKING TREE -- restore them before trusting"
+          " anything:\n" + "\n".join(leftovers))
+    print("\n  git checkout -- " + " ".join(sorted({m[0] for m in MUTATIONS})))
+    sys.exit(2)
+
 caught = skipped = 0
 for path, find, repl, test, what in MUTATIONS:
     original = read(path)
-    find_b, repl_b = find.encode("utf-8"), repl.encode("utf-8")
+    find_b = as_written(find, original)
+    repl_b = as_written(repl, original)
     if original.count(find_b) != 1:
+        # Not fatal on its own, but it means this contract is guarded by nothing
+        # until the anchor is repointed, so it must not pass silently: the stale
+        # RUN_TAG guard died this way and went unnoticed for a whole run.
         print("SKIP  %-52s anchor x%d" % (what[:52], original.count(find_b)))
         skipped += 1
         continue
+    # try/finally, not two statements: a Ctrl+C or a killed run between them left
+    # the mutated source on disk, and mutations are deliberately subtle -- one of
+    # them changes a default from 0.0 to 100.0. Restoring in `finally` means an
+    # interrupt cannot leave the tree quietly wrong.
     write(path, original.replace(find_b, repl_b, 1))
-    rc = run(test)
-    write(path, original)
-    assert read(path) == original, "RESTORE FAILED for %s" % path
+    try:
+        rc = run(test)
+    finally:
+        write(path, original)
+        assert read(path) == original, "RESTORE FAILED for %s" % path
     if rc != 0:
         caught += 1
         print("OK    %-52s caught" % what[:52])
@@ -372,4 +418,6 @@ for path, find, repl, test, what in MUTATIONS:
 print("-" * 78)
 total = len(MUTATIONS) - skipped
 print("%d of %d live mutations caught (%d skipped)" % (caught, total, skipped))
-sys.exit(0 if caught == total else 1)
+if skipped:
+    print("A skipped mutation guards nothing. Repoint its anchor or delete it.")
+sys.exit(0 if caught == total and not skipped else 1)

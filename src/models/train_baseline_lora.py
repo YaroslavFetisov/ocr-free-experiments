@@ -48,7 +48,8 @@ if _PROJECT_ROOT not in sys.path:
 from src.data.sroie_parser import SROIEParser
 from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
 from src.data.split_utils import create_stratified_grouped_split, compute_company_balanced_weights
-from src.models.adapters import get_standard_lora_config, prepare_model_for_qlora
+from src.models.adapters import (get_standard_lora_config, prepare_model_for_qlora,
+                                 verify_trainable_parameters)
 from src.models.memory_utils import maybe_trim_cuda_cache
 from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
 from src.augmentations.degradations import (
@@ -463,8 +464,11 @@ def train_baseline_lora(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    trainable = sum(p.numel() for p in peft_model.parameters() if p.requires_grad)
-    total = sum(p.numel() for p in peft_model.parameters())
+    # The shared audit, not an inline sum: a plain numel() over a 4-bit model counts
+    # each packed uint8 byte once, so this file reported a ~1.23B denominator while
+    # the other two trainers reported ~2.23B for the same base model. The two
+    # percentages then sat in one table meaning different things.
+    param_audit = verify_trainable_parameters(peft_model, target_projector_keyword=None)
     training_summary = {
         "model_name_or_path": model_name_or_path,
         "epochs": epochs,
@@ -473,11 +477,7 @@ def train_baseline_lora(
         "best_val_gen_f1": best_val_f1,
         "effective_batch_size": batch_size * gradient_accumulation_steps,
         "learning_rate": learning_rate,
-        "parameter_audit": {
-            "total_params": total,
-            "trainable_params": trainable,
-            "trainable_pct": round(100.0 * trainable / max(1, total), 4),
-        },
+        "parameter_audit": param_audit,
         "gen_val_samples": GEN_VAL_SAMPLES,
         "gen_val_from_epoch": GEN_VAL_FROM_EPOCH,
         "epoch_history": epoch_history,

@@ -14,6 +14,7 @@ is authoritative, a third consumer has to guess, and a typo in one alias is
 invisible because the other one answers.
 """
 import ast
+import inspect
 import os
 import sys
 import unittest
@@ -137,6 +138,59 @@ class TestConsumersReadOneName(unittest.TestCase):
                         self.fail("%s hedges between two field names at line %d"
                                   % (rel, node.lineno))
 
+
+
+TRAINER_FILENAMES = ["train_baseline_lora.py", "train_targeted_lora.py",
+                     "train_full_method.py"]
+
+
+class TestEveryTrainerCountsParametersTheSameWay(unittest.TestCase):
+    """One counting rule, or the percentages cannot be compared to each other.
+
+    run 4 reported Standard LoRA at 0.3553% of 1.23B weights and Ablation B at
+    0.1969% of 2.23B -- same base model, same 4358144 trainable weights, two
+    different denominators. train_baseline_lora.py counted with its own inline
+    `sum(p.numel() for p in model.parameters())`, which counts a 4-bit weight as
+    the packed uint8 it is stored as, while the other two called
+    verify_trainable_parameters, which uses PEFT's count and unpacks two weights
+    per byte. Both numbers are defensible alone; together in one table they are
+    not, and the table is what goes into the thesis under "less than 1% of
+    weights".
+    """
+
+    def _audit_call_names(self, filename):
+        """Names of functions called while building the parameter audit."""
+        path = os.path.join(ROOT, "src", "models", filename)
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read(), filename=path)
+        return {
+            node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, (ast.Name, ast.Attribute))
+        }
+
+    def test_no_trainer_counts_parameters_inline(self):
+        for filename in TRAINER_FILENAMES:
+            with self.subTest(trainer=filename):
+                self.assertIn(
+                    "verify_trainable_parameters", self._audit_call_names(filename),
+                    "%s does not call the shared parameter audit, so its "
+                    "trainable percentage is computed against its own "
+                    "denominator and cannot be compared with the others"
+                    % filename)
+
+    def test_the_shared_audit_unpacks_quantized_weights(self):
+        """The denominator must be logical weights, not packed bytes.
+
+        Qwen2-VL-2B has ~2.2B weights. A count that reports ~1.2B is counting
+        4-bit pairs as one, which silently halves every percentage in the table.
+        """
+        source = inspect.getsource(verify_trainable_parameters)
+        self.assertIn(
+            "get_nb_trainable_parameters", source,
+            "the shared audit no longer defers to PEFT's count, which is the "
+            "only one that unpacks 4-bit weights")
 
 if __name__ == "__main__":
     unittest.main()

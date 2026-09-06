@@ -1,0 +1,197 @@
+{
+  "Чи допомогло донавчання: FullMethod vs ZeroShot": {
+    "statistic": 2288.0,
+    "p_value": 0.03058314743174068,
+    "mean_baseline_drop": 0.026190476190476188,
+    "mean_method_drop": -0.016666666666666666,
+    "drop_reduction": 0.04285714285714286,
+    "significant_at_01": false,
+    "significant_at_05": true,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 86,
+    "n_ties": 64,
+    "effective_n": 86
+  },
+  "H1: FullMethod vs StandardLoRA": {
+    "statistic": 1428.0,
+    "p_value": 0.006282905271287665,
+    "mean_baseline_drop": 0.02666666666666667,
+    "mean_method_drop": -0.016666666666666666,
+    "drop_reduction": 0.043333333333333335,
+    "significant_at_01": true,
+    "significant_at_05": true,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 65,
+    "n_ties": 85,
+    "effective_n": 65
+  },
+  "H2: GeoLoss vs StandardLoRA": {
+    "statistic": 254.0,
+    "p_value": 0.19004346803443378,
+    "mean_baseline_drop": 0.02666666666666667,
+    "mean_method_drop": 0.018571428571428572,
+    "drop_reduction": 0.008095238095238096,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 29,
+    "n_ties": 121,
+    "effective_n": 29
+  },
+  "Абляція A: FullMethod vs CrossModalLoRA": {
+    "statistic": 723.5,
+    "p_value": 0.005929456796396703,
+    "mean_baseline_drop": 0.016428571428571428,
+    "mean_method_drop": -0.016666666666666666,
+    "drop_reduction": 0.033095238095238094,
+    "significant_at_01": true,
+    "significant_at_05": true,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 45,
+    "n_ties": 105,
+    "effective_n": 45
+  },
+  "Абляція B: FullMethod vs GeoLoss": {
+    "statistic": 1443.5,
+    "p_value": 0.021176836702159696,
+    "mean_baseline_drop": 0.018571428571428572,
+    "mean_method_drop": -0.016666666666666666,
+    "drop_reduction": 0.035238095238095235,
+    "significant_at_01": false,
+    "significant_at_05": true,
+    "n_paired_total": 150,
+    "n_non_zero_diffs": 67,
+    "n_ties": 83,
+    "effective_n": 67
+  },
+  "Чи допомогло донавчання: FullMethod vs ZeroShot [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 11286.0,
+    "p_value": 2.512090026491446e-26,
+    "mean_baseline": 0.4921314309086161,
+    "mean_method": 0.7036698060145845,
+    "improvement": 0.2115383751059684,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 150,
+    "n_ties": 0,
+    "effective_n": 150
+  },
+  "H1: FullMethod vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 7329.0,
+    "p_value": 0.00025417645210710604,
+    "mean_baseline": 0.6786670871265688,
+    "mean_method": 0.7036698060145845,
+    "improvement": 0.02500271888801575,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 150,
+    "n_ties": 2,
+    "effective_n": 148
+  },
+  "H2: GeoLoss vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 1766.0,
+    "p_value": 0.38278105823842895,
+    "mean_baseline": 0.7230216822773229,
+    "mean_method": 0.7274787315624238,
+    "improvement": 0.004457049285100934,
+    "significant_at_05": false,
+    "significant_at_01": false,
+    "n_paired_total": 150,
+    "n_ties": 68,
+    "effective_n": 82
+  },
+  "Абляція A: FullMethod vs CrossModalLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 5903.0,
+    "p_value": 0.03236527245427766,
+    "mean_baseline": 0.695522269769679,
+    "mean_method": 0.7036698060145845,
+    "improvement": 0.008147536244905496,
+    "significant_at_05": true,
+    "significant_at_01": false,
+    "n_paired_total": 150,
+    "n_ties": 9,
+    "effective_n": 141
+  },
+  "Абляція B: FullMethod vs GeoLoss [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 6664.5,
+    "p_value": 0.00889796062497427,
+    "mean_baseline": 0.681021869107562,
+    "mean_method": 0.7036698060145845,
+    "improvement": 0.022647936907022492,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 150,
+    "n_ties": 3,
+    "effective_n": 147
+  },
+  "bootstrap_rdi_l3": {
+    "0_Qwen2VL_ZeroShot": {
+      "rdi_mean": 92.59394225464158,
+      "ci_lower_95": 80.59336058377923,
+      "ci_upper_95": 105.02656169886215
+    },
+    "1_Cascade_EasyOCR": {
+      "rdi_mean": 59.6602766568051,
+      "ci_lower_95": 48.08931297709924,
+      "ci_upper_95": 72.56825012522958
+    },
+    "2_Donut_Base": {
+      "rdi_mean": 78.63729751258808,
+      "ci_lower_95": 71.99430376487767,
+      "ci_upper_95": 85.43535056890723
+    },
+    "3_Qwen2VL_StandardLoRA": {
+      "rdi_mean": 94.66357548365245,
+      "ci_lower_95": 86.54374334934283,
+      "ci_upper_95": 103.69037857045237
+    },
+    "4_Qwen2VL_CrossModalLoRA": {
+      "rdi_mean": 96.98191988249948,
+      "ci_lower_95": 88.88850732600733,
+      "ci_upper_95": 105.68563051650867
+    },
+    "5_Qwen2VL_GeoLoss": {
+      "rdi_mean": 96.28023545419194,
+      "ci_lower_95": 87.4557971565384,
+      "ci_upper_95": 105.74394612294287
+    },
+    "6_Ours_FullMethod": {
+      "rdi_mean": 103.58790018873587,
+      "ci_lower_95": 94.61961170030791,
+      "ci_upper_95": 112.89502887690324
+    }
+  }
+}
