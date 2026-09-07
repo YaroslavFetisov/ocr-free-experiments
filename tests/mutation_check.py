@@ -240,6 +240,13 @@ MUTATIONS = [
      "tests/test_parameter_audit_schema.py::TestEveryTrainerCountsParametersTheSameWay",
      "a trainer counts parameters inline again"),
 
+    # a figure caption reverting to a hardcoded p-value from a retired run
+    ("runners/make_publication_plots.py",
+     'p = stats[key]["p_value"]',
+     'p = 0.083  # p = stats[key]["p_value"]',
+     "tests/test_publication_plots.py::TestH1CaptionReadsTheStatsFile",
+     "figure caption stops reading the p-value from stats"),
+
     # RDI creeping back in as the thing that proves the hypotheses
     ("ROADMAP.md",
      "RDI лишається описовою метрикою й **не є критерієм**",

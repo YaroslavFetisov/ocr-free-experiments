@@ -1,5 +1,5 @@
 """
-Publication figures (300 DPI) for the run 2 benchmark.
+Publication figures (300 DPI). Defaults to run 4, the confirmatory run.
 
 Standalone process, not a notebook cell: the long-lived Jupyter kernel is what
 served a stale evaluator out of its module cache during run 1, and the plotting
@@ -7,13 +7,20 @@ cell it replaces still pointed at results/final_benchmark_results.json (run 1,
 unfiltered) while silently dropping the 7th model, because it zipped 7 series
 against 6 style entries.
 
-Reads:
-    results/final_benchmark_prefiltered.json
-    results/hypothesis_h1_prefiltered_run2.json
-Writes:
-    results/plots/*.png
+The defaults below were still run 2's files after run 4 shipped, which is how
+the H1 caption came to cite p = 0.083 (run 3's pilot number for a retired test)
+no matter which STATS file a caller actually passed: the smoke test that starts
+every entry point with no arguments runs against these defaults, so a stale
+default here fails the same way a stale RUN_TAG does elsewhere in this project.
 
-Override the inputs with env BENCH / STATS and the output directory with OUT_DIR.
+Reads:
+    results/final_benchmark_run4.json
+    results/hypothesis_run4.json
+Writes:
+    results/plots_run4/*.png
+
+Override the inputs with env BENCH / STATS and the output directory with OUT_DIR
+to build the figures for a different run.
 
     python runners/make_publication_plots.py
 """
@@ -35,9 +42,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-BENCH = os.environ.get("BENCH", "results/final_benchmark_prefiltered.json")
-STATS = os.environ.get("STATS", "results/hypothesis_h1_prefiltered_run2.json")
-OUT_DIR = os.environ.get("OUT_DIR", "results/plots")
+BENCH = os.environ.get("BENCH", "results/final_benchmark_run4.json")
+STATS = os.environ.get("STATS", "results/hypothesis_run4.json")
+OUT_DIR = os.environ.get("OUT_DIR", "results/plots_run4")
 
 DPI = 300
 LEVELS = ["L0", "L1", "L2", "L3", "L4", "L5"]
@@ -125,7 +132,25 @@ def save(fig, name):
 # ---------------------------------------------------------------------------
 # Figure 1: degradation curves, faceted
 # ---------------------------------------------------------------------------
-def fig_degradation_curves(bench):
+H1_ANLS_KEY = "H1: FullMethod vs StandardLoRA [ANLS]"
+
+
+def format_h1_caption(stats, key=H1_ANLS_KEY, alpha=0.05):
+    """One sentence on the declared H1 test, read from the stats file every time.
+
+    The two captions below used to say "p = 0.083" as a literal string, which
+    was run 3's pilot number for a different (Entity-F1 drop) test. It could
+    not update when a fresh STATS file was passed in because nothing here ever
+    read the file for it. Recompute it from `stats` on every call instead.
+    """
+    p = stats[key]["p_value"]
+    verdict = "значущий на рівні $\\alpha = %.2g$" % alpha if p < alpha \
+        else "статистично не значущий (поріг $\\alpha = %.2g$)" % alpha
+    return "Заявлений тест ($H_1$, ANLS, $L_1 \\dots L_3$): $p = %.2g$, ефект %s." \
+        % (p, verdict)
+
+
+def fig_degradation_curves(bench, stats):
     fig = new_fig(9.0, 9.4)
     axes = fig.subplots(3, 1, sharex=True,
                         gridspec_kw={"height_ratios": [3.0, 3.0, 1.5]})
@@ -180,8 +205,7 @@ def fig_degradation_curves(bench):
            "Криві стійкості: Entity F1 за рівнями деградації $L_0 \\dots L_5$",
            "900 зразків (150 на рівень), SROIE Task 3. Рівні $L_1 \\dots L_4$ — різні "
            "типи спотворень, а не зростаюча важкість; $L_5$ — комбінований.\n"
-           "Повний метод переважає Standard LoRA на кожному рівні, але розрив малий: "
-           "$p = 0.083$ при вимозі $p < 0.01$.",
+           "Крива тут описова (Entity F1); " + format_h1_caption(stats),
            top=0.885, y_title=0.985, y_sub=0.955)
     fig.subplots_adjust(hspace=0.20)
     return save(fig, "robustness_curves_f1.png")
@@ -262,8 +286,8 @@ def fig_rdi_ci(stats):
                   fontsize=9.5, color=INK_2)
 
     titled(fig, "Індекс збереження стійкості $\\text{RDI}_{L_3}$",
-           "Довірчі інтервали всіх чотирьох Qwen-конфігурацій перетинаються — на цій "
-           "вибірці різниця\nміж ними статистично не роздільна ($p = 0.083$ для $H_1$).",
+           "Довірчі інтервали перетинаються; RDI тут описовий і не є критерієм "
+           "гіпотез (знаменник невалідний, HYPOTHESES.md).\n" + format_h1_caption(stats),
            top=0.79)
     return save(fig, "rdi_l3_bootstrap_ci.png")
 
@@ -338,7 +362,7 @@ def main():
         raise KeyError("[FAIL-FAST] benchmark is missing: %s" % missing)
 
     print("Publication figures at %d DPI -> %s/" % (DPI, OUT_DIR))
-    fig_degradation_curves(bench)
+    fig_degradation_curves(bench, stats)
     fig_macro_f1(bench)
     fig_rdi_ci(stats)
     fig_balancing()
