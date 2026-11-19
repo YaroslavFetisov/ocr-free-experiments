@@ -25,7 +25,9 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CANON = os.path.join(ROOT, "HYPOTHESES.md")
+# The working documents live in notes/, kept out of git via .git/info/exclude.
+DOCS = os.path.join(ROOT, "notes")
+CANON = os.path.join(DOCS, "HYPOTHESES.md")
 
 # Files that discuss the hypotheses but must not restate their numeric criteria.
 OTHER_DOCS = ["README.md", "ROADMAP.md", "AGENTS.md", "METHOD_CRITERIA.md",
@@ -83,7 +85,7 @@ class TestOneCanonicalStatement(unittest.TestCase):
             r"|\d+\s*[-–]?\s*\d*\s*відсоткови\w*\s+пункт\w*)")  # spelled out
         offenders = []
         for name in OTHER_DOCS:
-            path = os.path.join(ROOT, name)
+            path = os.path.join(DOCS, name)
             if not os.path.isfile(path):
                 continue
             lines = _read(path).splitlines()
@@ -185,7 +187,7 @@ class TestTheCodeTestsWhatIsDeclared(unittest.TestCase):
             r"not a criterion|do not present", re.IGNORECASE)
         offenders = []
         for name in OTHER_DOCS:
-            lines = _read(os.path.join(ROOT, name)).splitlines()
+            lines = _read(os.path.join(DOCS, name)).splitlines()
             for index, line in enumerate(lines):
                 if "RDI" not in line or not proof.search(line):
                     continue

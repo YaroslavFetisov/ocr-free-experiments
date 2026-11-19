@@ -19,7 +19,8 @@ import os
 import re
 import unittest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The working documents live in notes/, kept out of git via .git/info/exclude.
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "notes")
 
 # The document set. One line each, and the line is the whole justification for
 # the file existing separately from the others.

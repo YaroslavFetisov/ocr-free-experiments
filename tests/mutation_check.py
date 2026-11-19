@@ -221,13 +221,13 @@ MUTATIONS = [
      "Ukrainian text enters a notebook"),
 
     # documents growing back, or losing the line that says what they are for
-    ("DECISIONS.md",
+    ("notes/DECISIONS.md",
      "> **Призначення:** рішення та обмеження, не очевидні з коду",
      "> рішення та обмеження, не очевидні з коду",
      "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
      "a document stops declaring its own job"),
 
-    ("METHOD_CRITERIA.md",
+    ("notes/METHOD_CRITERIA.md",
      "> **Призначення:** академічні критерії «методу навчання»",
      "> **Призначення:** наукова специфікація методу",
      "tests/test_docs_layout.py::TestEveryDocumentDeclaresItsJob",
@@ -248,20 +248,20 @@ MUTATIONS = [
      "figure caption stops reading the p-value from stats"),
 
     # RDI creeping back in as the thing that proves the hypotheses
-    ("ROADMAP.md",
+    ("notes/ROADMAP.md",
      "RDI лишається описовою метрикою й **не є критерієм**",
      "надійність доводиться критерієм RDI",
      "tests/test_hypotheses_are_stated_once.py::TestTheCodeTestsWhatIsDeclared",
      "a document offers RDI as proof of the hypotheses"),
 
     # the hypotheses drifting apart across files again
-    ("HYPOTHESES.md",
+    ("notes/HYPOTHESES.md",
      "sidedness: one-sided",
      "sidedness: two-sided",
      "tests/test_hypotheses_are_stated_once.py::TestTheCodeTestsWhatIsDeclared",
      "declared sidedness stops matching the code"),
 
-    ("README.md",
+    ("notes/README.md",
      "* **$H_1$** — цільова крос-модальна адаптація дає вищу якість вилучення на",
      "* **$H_1$** — при p < 0.01 і розриві 10-15 п.п. адаптація дає вищу якість на",
      "tests/test_hypotheses_are_stated_once.py::TestOneCanonicalStatement",
