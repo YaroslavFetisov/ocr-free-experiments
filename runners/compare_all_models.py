@@ -48,7 +48,9 @@ LEVELS = ["L0", "L1", "L2", "L3", "L4", "L5"]
 order = sorted(k for k in data if isinstance(data[k], dict) and "overall_summary" in data[k])
 
 print("=" * 108)
-print("ПОРІВНЯННЯ МОДЕЛЕЙ (900 зразків, 150 на рівень)")
+_lv0 = data[order[0]]["metrics_by_degradation_level"] if order else {}
+_per_level = _lv0.get("L0", {}).get("count", 0)
+print(f"ПОРІВНЯННЯ МОДЕЛЕЙ ({_per_level * len(LEVELS)} зразків, {_per_level} на рівень)")
 print("=" * 108)
 head = f"{'модель':<26}{'macro F1':>9}{'ANLS':>7}" + "".join(f"{L:>8}" for L in LEVELS) + f"{'RDI_L3':>9}{'ок?':>6}"
 print(head)
@@ -91,6 +93,12 @@ comparisons = [
     ("H2: GeoLoss vs StandardLoRA", "3_Qwen2VL_StandardLoRA", "5_Qwen2VL_GeoLoss"),
     ("Абляція A: FullMethod vs CrossModalLoRA", "4_Qwen2VL_CrossModalLoRA", "6_Ours_FullMethod"),
     ("Абляція B: FullMethod vs GeoLoss", "5_Qwen2VL_GeoLoss", "6_Ours_FullMethod"),
+    # Run 5, declared in notes/HYPOTHESES.md before training. The first pair is the
+    # one that answers the question: same adapters, the corrected geometry term
+    # is the only difference.
+    ("Прогін 5: SkipGeo vs CrossModalLoRA", "4_Qwen2VL_CrossModalLoRA", "7_Ours_FullMethod_SkipGeo"),
+    ("Прогін 5: SkipGeo vs StandardLoRA", "3_Qwen2VL_StandardLoRA", "7_Ours_FullMethod_SkipGeo"),
+    ("Прогін 5: SkipGeo vs FullMethod", "6_Ours_FullMethod", "7_Ours_FullMethod_SkipGeo"),
 ]
 stats = {}
 for name, bk, mk in comparisons:

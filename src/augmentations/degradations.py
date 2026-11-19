@@ -12,7 +12,7 @@ Implements controlled synthetic degradations to evaluate OCR-free model robustne
 
 import random
 from enum import Enum
-from typing import Union, Optional
+from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 from PIL import Image
 import cv2
@@ -173,8 +173,89 @@ class DocumentDegradationPipeline:
         return transformed
 
 
+    def apply_with_boxes(
+        self,
+        image: Image.Image,
+        boxes: Dict[str, List[int]],
+        level: Union[DegradationLevel, str],
+        seed: Optional[int] = None
+    ) -> Tuple[Image.Image, Dict[str, List[int]]]:
+        """`apply`, plus the field boxes carried through the same random transform.
+
+        The image path is the same as in `apply` -- same pipeline, same seeding, same
+        call order -- so the returned image is pixel-identical to `apply` for the same
+        seed (tests/test_box_aligned_augmentation.py).
+        """
+        if isinstance(level, str):
+            level = DegradationLevel(level.upper())
+        if level == DegradationLevel.L0:
+            return image, {k: list(v) for k, v in boxes.items()}
+
+        np_img = np.array(image.convert("RGB"))
+        pipeline = build_degradation_pipeline(level) if seed is not None else self.pipelines[level]
+        if seed is not None:
+            random.seed(seed)
+            np.random.seed(seed)
+            cv2.setRNGSeed(seed)
+            if hasattr(pipeline, "set_random_seed"):
+                pipeline.set_random_seed(seed)
+            elif hasattr(pipeline, "set_random_state"):
+                pipeline.set_random_state(seed)
+        out_img, out_boxes = _transform_with_boxes(pipeline, np_img, boxes)
+        return Image.fromarray(out_img), out_boxes
+
+
+def _boxes_to_masks(boxes: Dict[str, List[int]], h: int, w: int):
+    """One binary mask per present box (0-1000 coordinates); missing boxes are skipped."""
+    keys, masks = [], []
+    for key, box in boxes.items():
+        if not box or sum(box) <= 0:
+            continue
+        x1, y1, x2, y2 = box
+        c1, r1 = int(np.floor(x1 * w / 1000.0)), int(np.floor(y1 * h / 1000.0))
+        c2, r2 = max(c1 + 1, int(np.ceil(x2 * w / 1000.0))), max(r1 + 1, int(np.ceil(y2 * h / 1000.0)))
+        mask = np.zeros((h, w), dtype=np.uint8)
+        mask[r1:r2, c1:c2] = 1
+        keys.append(key)
+        masks.append(mask)
+    return keys, masks
+
+
+def _mask_to_box(mask: np.ndarray) -> List[int]:
+    """Bounding box of a transformed mask in 0-1000; [0,0,0,0] if it left the frame."""
+    h, w = mask.shape[:2]
+    ys, xs = np.nonzero(mask)
+    if len(xs) == 0:
+        return [0, 0, 0, 0]
+    return [int(round(xs.min() * 1000.0 / w)), int(round(ys.min() * 1000.0 / h)),
+            int(round((xs.max() + 1) * 1000.0 / w)), int(round((ys.max() + 1) * 1000.0 / h))]
+
+
+def _transform_with_boxes(pipeline, np_img: np.ndarray, boxes: Dict[str, List[int]]):
+    """Run `pipeline` on the image and on one mask per box with the same random draw."""
+    h, w = np_img.shape[:2]
+    keys, masks = _boxes_to_masks(boxes, h, w)
+    out_boxes = {k: [0, 0, 0, 0] for k in boxes}
+    if not masks:
+        return pipeline(image=np_img)["image"], out_boxes
+    result = pipeline(image=np_img, masks=masks)
+    for key, mask in zip(keys, result["masks"]):
+        out_boxes[key] = _mask_to_box(np.asarray(mask))
+    return result["image"], out_boxes
+
+
 # Singleton helper instance
 _default_pipeline = DocumentDegradationPipeline()
+
+
+def apply_degradation_with_boxes(
+    image: Image.Image,
+    boxes: Dict[str, List[int]],
+    level: Union[DegradationLevel, str],
+    seed: Optional[int] = None
+) -> Tuple[Image.Image, Dict[str, List[int]]]:
+    """apply_degradation that also moves the field boxes with the pixels."""
+    return _default_pipeline.apply_with_boxes(image, boxes, level, seed=seed)
 
 
 def apply_degradation(
@@ -204,7 +285,16 @@ def apply_clean_jitter(
         np.random.seed(seed)
         cv2.setRNGSeed(seed)
 
-    jitter = A.Compose([
+    jitter = _clean_jitter_pipeline(seed)
+    transformed = jitter(image=np_img)["image"]
+    return Image.fromarray(transformed) if is_pil else transformed
+
+
+def _clean_jitter_pipeline(seed: Optional[int] = None) -> A.Compose:
+    """Albumentations 2 gives each Compose its own generator, which the global
+    seeds above do not reach: without set_random_seed the jitter differed from
+    run to run despite the seed (found 2026-11-19)."""
+    pipeline = A.Compose([
         A.ColorJitter(brightness=0.03, contrast=0.03, saturation=0.02, hue=0.01, p=1.0),
         A.Affine(
             scale=(0.995, 1.005),
@@ -215,8 +305,24 @@ def apply_clean_jitter(
             p=1.0
         )
     ])
-    transformed = jitter(image=np_img)["image"]
-    return Image.fromarray(transformed) if is_pil else transformed
+    if seed is not None:
+        pipeline.set_random_seed(seed)
+    return pipeline
+
+
+def apply_clean_jitter_with_boxes(
+    image: Image.Image,
+    boxes: Dict[str, List[int]],
+    seed: Optional[int] = None
+) -> Tuple[Image.Image, Dict[str, List[int]]]:
+    """apply_clean_jitter that also moves the field boxes with the pixels."""
+    np_img = np.array(image.convert("RGB"))
+    if seed is not None:
+        random.seed(seed)
+        np.random.seed(seed)
+        cv2.setRNGSeed(seed)
+    out_img, out_boxes = _transform_with_boxes(_clean_jitter_pipeline(seed), np_img, boxes)
+    return Image.fromarray(out_img), out_boxes
 
 
 def get_degradation_pipeline(level: Union[DegradationLevel, str]) -> Optional[A.Compose]:

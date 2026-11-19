@@ -1,0 +1,298 @@
+{
+  "Чи допомогло донавчання: FullMethod vs ZeroShot": {
+    "statistic": 12464.5,
+    "p_value": 0.23652313982088108,
+    "mean_baseline_drop": 0.02231142216732995,
+    "mean_method_drop": 0.010806916426512969,
+    "drop_reduction": 0.01150450574081698,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 217,
+    "n_ties": 130,
+    "effective_n": 217
+  },
+  "H1: FullMethod vs StandardLoRA": {
+    "statistic": 7120.0,
+    "p_value": 0.06003076893951439,
+    "mean_baseline_drop": 0.029538904899135448,
+    "mean_method_drop": 0.010806916426512969,
+    "drop_reduction": 0.01873198847262248,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 158,
+    "n_ties": 189,
+    "effective_n": 158
+  },
+  "H2: GeoLoss vs StandardLoRA": {
+    "statistic": 1681.0,
+    "p_value": 0.16267235493118598,
+    "mean_baseline_drop": 0.029538904899135448,
+    "mean_method_drop": 0.02243721696171264,
+    "drop_reduction": 0.007101687937422808,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 77,
+    "n_ties": 270,
+    "effective_n": 77
+  },
+  "Абляція A: FullMethod vs CrossModalLoRA": {
+    "statistic": 3804.5,
+    "p_value": 0.07938086217352036,
+    "mean_baseline_drop": 0.02295183202964183,
+    "mean_method_drop": 0.010806916426512969,
+    "drop_reduction": 0.01214491560312886,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 115,
+    "n_ties": 232,
+    "effective_n": 115
+  },
+  "Абляція B: FullMethod vs GeoLoss": {
+    "statistic": 7574.5,
+    "p_value": 0.13547767462365562,
+    "mean_baseline_drop": 0.02243721696171264,
+    "mean_method_drop": 0.010806916426512969,
+    "drop_reduction": 0.01163030053519967,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 166,
+    "n_ties": 181,
+    "effective_n": 166
+  },
+  "Прогін 5: SkipGeo vs CrossModalLoRA": {
+    "statistic": 3104.0,
+    "p_value": 0.1846823790075473,
+    "mean_baseline_drop": 0.02295183202964183,
+    "mean_method_drop": 0.015417867435158501,
+    "drop_reduction": 0.007533964594483328,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 106,
+    "n_ties": 241,
+    "effective_n": 106
+  },
+  "Прогін 5: SkipGeo vs StandardLoRA": {
+    "statistic": 7043.0,
+    "p_value": 0.10510206744476819,
+    "mean_baseline_drop": 0.029538904899135448,
+    "mean_method_drop": 0.015417867435158501,
+    "drop_reduction": 0.014121037463976947,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 159,
+    "n_ties": 188,
+    "effective_n": 159
+  },
+  "Прогін 5: SkipGeo vs FullMethod": {
+    "statistic": 2947.5,
+    "p_value": 0.6952919864066591,
+    "mean_baseline_drop": 0.010806916426512969,
+    "mean_method_drop": 0.015417867435158501,
+    "drop_reduction": -0.0046109510086455325,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 111,
+    "n_ties": 236,
+    "effective_n": 111
+  },
+  "Чи допомогло донавчання: FullMethod vs ZeroShot [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 60016.0,
+    "p_value": 1.418010442961557e-57,
+    "mean_baseline": 0.4664379506208516,
+    "mean_method": 0.7045937744569142,
+    "improvement": 0.2381558238360626,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 0,
+    "effective_n": 347
+  },
+  "H1: FullMethod vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 42983.0,
+    "p_value": 1.087578194381416e-13,
+    "mean_baseline": 0.66526110404335,
+    "mean_method": 0.7045937744569142,
+    "improvement": 0.03933267041356414,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 4,
+    "effective_n": 343
+  },
+  "H2: GeoLoss vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 8157.5,
+    "p_value": 0.7291199066424384,
+    "mean_baseline": 0.7399087325653552,
+    "mean_method": 0.7390261001950224,
+    "improvement": -0.0008826323703328143,
+    "significant_at_05": false,
+    "significant_at_01": false,
+    "n_paired_total": 347,
+    "n_ties": 162,
+    "effective_n": 185
+  },
+  "Абляція A: FullMethod vs CrossModalLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 26311.5,
+    "p_value": 0.2175754674053041,
+    "mean_baseline": 0.7035557383809323,
+    "mean_method": 0.7045937744569142,
+    "improvement": 0.0010380360759818519,
+    "significant_at_05": false,
+    "significant_at_01": false,
+    "n_paired_total": 347,
+    "n_ties": 31,
+    "effective_n": 316
+  },
+  "Абляція B: FullMethod vs GeoLoss [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 41343.0,
+    "p_value": 2.5640301933072485e-11,
+    "mean_baseline": 0.6659595411997484,
+    "mean_method": 0.7045937744569142,
+    "improvement": 0.03863423325716575,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 5,
+    "effective_n": 342
+  },
+  "Прогін 5: SkipGeo vs CrossModalLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 27352.5,
+    "p_value": 0.07767927202138833,
+    "mean_baseline": 0.7035557383809323,
+    "mean_method": 0.708273195245165,
+    "improvement": 0.004717456864232639,
+    "significant_at_05": false,
+    "significant_at_01": false,
+    "n_paired_total": 347,
+    "n_ties": 31,
+    "effective_n": 316
+  },
+  "Прогін 5: SkipGeo vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 41653.5,
+    "p_value": 1.868506685991288e-11,
+    "mean_baseline": 0.66526110404335,
+    "mean_method": 0.708273195245165,
+    "improvement": 0.04301209120181493,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 4,
+    "effective_n": 343
+  },
+  "Прогін 5: SkipGeo vs FullMethod [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 25849.5,
+    "p_value": 0.38284635480589146,
+    "mean_baseline": 0.7045937744569142,
+    "mean_method": 0.708273195245165,
+    "improvement": 0.0036794207882507868,
+    "significant_at_05": false,
+    "significant_at_01": false,
+    "n_paired_total": 347,
+    "n_ties": 29,
+    "effective_n": 318
+  },
+  "bootstrap_rdi_l3": {
+    "0_Qwen2VL_ZeroShot": {
+      "rdi_mean": 93.30741094056988,
+      "ci_lower_95": 85.7988220641198,
+      "ci_upper_95": 101.44216275090808
+    },
+    "1_Cascade_EasyOCR": {
+      "rdi_mean": 71.2488730900897,
+      "ci_lower_95": 62.12091619318182,
+      "ci_upper_95": 81.17217394414048
+    },
+    "2_Donut_Base": {
+      "rdi_mean": 80.62848775946676,
+      "ci_lower_95": 76.09398349918509,
+      "ci_upper_95": 85.11783018353417
+    },
+    "3_Qwen2VL_StandardLoRA": {
+      "rdi_mean": 94.07316950678336,
+      "ci_lower_95": 88.31064346966618,
+      "ci_upper_95": 100.02059830548525
+    },
+    "4_Qwen2VL_CrossModalLoRA": {
+      "rdi_mean": 95.89689820548348,
+      "ci_lower_95": 90.78255366936015,
+      "ci_upper_95": 101.08009270708706
+    },
+    "5_Qwen2VL_GeoLoss": {
+      "rdi_mean": 95.48191902219105,
+      "ci_lower_95": 89.68219598201091,
+      "ci_upper_95": 101.5296040694874
+    },
+    "6_Ours_FullMethod": {
+      "rdi_mean": 98.09538374884984,
+      "ci_lower_95": 92.65412837690002,
+      "ci_upper_95": 103.67398093802164
+    },
+    "7_Ours_FullMethod_SkipGeo": {
+      "rdi_mean": 97.18050334501142,
+      "ci_lower_95": 91.98367941121224,
+      "ci_upper_95": 102.65047590149797
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "source": "results/final_benchmark_full2082.json",
+  "test": "one-sided paired Wilcoxon, ANLS, L1+L2+L3, per document",
+  "subsets": {
+    "unseen": {
+      "H1: FullMethod vs StandardLoRA": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 4270.0,
+        "p_value": 0.48841390572199084,
+        "mean_baseline": 0.6502583581491878,
+        "mean_method": 0.6503810136538137,
+        "improvement": 0.00012265550462597918,
+        "significant_at_05": false,
+        "significant_at_01": false,
+        "n_paired_total": 132,
+        "n_ties": 2,
+        "effective_n": 130
+      },
+      "FullMethod vs ZeroShot": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 8567.0,
+        "p_value": 1.1619416467514667e-21,
+        "mean_baseline": 0.4897999967737216,
+        "mean_method": 0.6503810136538137,
+        "improvement": 0.16058101688009213,
+        "significant_at_05": true,
+        "significant_at_01": true,
+        "n_paired_total": 132,
+        "n_ties": 0,
+        "effective_n": 132
+      },
+      "CrossModalLoRA vs StandardLoRA": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 3931.5,
+        "p_value": 0.8157714468889694,
+        "mean_baseline": 0.6502583581491878,
+        "mean_method": 0.6465337250653572,
+        "improvement": -0.003724633083830531,
+        "significant_at_05": false,
+        "significant_at_01": false,
+        "n_paired_total": 132,
+        "n_ties": 1,
+        "effective_n": 131
+      },
+      "Donut vs FullMethod (чи Donut кращий)": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 3506.0,
+        "p_value": 0.9775471462816309,
+        "mean_baseline": 0.6503810136538137,
+        "mean_method": 0.6162998036717569,
+        "improvement": -0.03408120998205688,
+        "significant_at_05": false,
+        "significant_at_01": false,
+        "n_paired_total": 132,
+        "n_ties": 0,
+        "effective_n": 132
+      }
+    },
+    "seen": {
+      "H1: FullMethod vs StandardLoRA": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 19077.0,
+        "p_value": 7.32729126536399e-18,
+        "mean_baseline": 0.6744720922202312,
+        "mean_method": 0.7378778880662596,
+        "improvement": 0.06340579584602846,
+        "significant_at_05": true,
+        "significant_at_01": true,
+        "n_paired_total": 215,
+        "n_ties": 2,
+        "effective_n": 213
+      },
+      "FullMethod vs ZeroShot": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 23203.0,
+        "p_value": 3.170366830172574e-37,
+        "mean_baseline": 0.4520947408897872,
+        "mean_method": 0.7378778880662596,
+        "improvement": 0.28578314717647246,
+        "significant_at_05": true,
+        "significant_at_01": true,
+        "n_paired_total": 215,
+        "n_ties": 0,
+        "effective_n": 215
+      },
+      "CrossModalLoRA vs StandardLoRA": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 18667.5,
+        "p_value": 3.3705602451518144e-16,
+        "mean_baseline": 0.6744720922202312,
+        "mean_method": 0.7385646023700296,
+        "improvement": 0.06409251014979844,
+        "significant_at_05": true,
+        "significant_at_01": true,
+        "n_paired_total": 215,
+        "n_ties": 2,
+        "effective_n": 213
+      },
+      "Donut vs FullMethod (чи Donut кращий)": {
+        "metric": "anls",
+        "levels": [
+          "L1",
+          "L2",
+          "L3"
+        ],
+        "sidedness": "one-sided",
+        "statistic": 9993.0,
+        "p_value": 0.9616899315371611,
+        "mean_baseline": 0.7378778880662596,
+        "mean_method": 0.7205360461954063,
+        "improvement": -0.017341841870853303,
+        "significant_at_05": false,
+        "significant_at_01": false,
+        "n_paired_total": 215,
+        "n_ties": 0,
+        "effective_n": 215
+      }
+    }
+  }
+}

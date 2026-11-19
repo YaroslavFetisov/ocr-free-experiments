@@ -21,7 +21,8 @@ except ImportError:
 
 from .schemas import DocumentSample
 from ..augmentations.degradations import (
-    apply_degradation, apply_clean_jitter, apply_reading_prefilter, DegradationLevel)
+    apply_degradation, apply_clean_jitter, apply_reading_prefilter, DegradationLevel,
+    apply_degradation_with_boxes, apply_clean_jitter_with_boxes)
 
 
 class MultimodalDocumentDataset(Dataset):
@@ -39,7 +40,8 @@ class MultimodalDocumentDataset(Dataset):
         processor: Optional[Any] = None,
         max_pixels: int = 589824,  # 768 * 768
         min_pixels: int = 65536,   # 256 * 256
-        seed: int = 42
+        seed: int = 42,
+        transform_boxes: bool = False
     ):
         self.samples = samples
         self.degradation_level = degradation_level
@@ -49,6 +51,10 @@ class MultimodalDocumentDataset(Dataset):
         self.max_pixels = max_pixels
         self.min_pixels = min_pixels
         self.seed = seed
+        # Off by default so runs 1-4 reproduce. On, the field boxes go through the
+        # same geometric transform as the image (tests/test_box_aligned_augmentation.py);
+        # off, a tilted or crumpled image keeps the boxes of the original scan.
+        self.transform_boxes = transform_boxes
         self.epoch = 0
 
     def set_epoch(self, epoch: int) -> None:
@@ -72,6 +78,7 @@ class MultimodalDocumentDataset(Dataset):
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         sample = self.samples[idx]
         image = self._load_image(sample, idx)
+        boxes = sample.grounding_bboxes
 
         # Apply degradation if requested
         if self.degradation_level is not None:
@@ -83,13 +90,23 @@ class MultimodalDocumentDataset(Dataset):
                 local_rng = random.Random(item_seed)
                 chosen_level = local_rng.choice(training_levels)
                 if chosen_level == DegradationLevel.L0:
-                    image = apply_clean_jitter(image, seed=item_seed)
+                    if self.transform_boxes:
+                        image, boxes = apply_clean_jitter_with_boxes(image, boxes, seed=item_seed)
+                    else:
+                        image = apply_clean_jitter(image, seed=item_seed)
+                elif self.transform_boxes:
+                    image, boxes = apply_degradation_with_boxes(
+                        image, boxes, level=chosen_level, seed=item_seed)
                 else:
                     image = apply_degradation(image, level=chosen_level, seed=item_seed)
             else:
                 chosen_level = self.degradation_level
                 item_seed = self.seed + idx
-                image = apply_degradation(image, level=chosen_level, seed=item_seed)
+                if self.transform_boxes:
+                    image, boxes = apply_degradation_with_boxes(
+                        image, boxes, level=chosen_level, seed=item_seed)
+                else:
+                    image = apply_degradation(image, level=chosen_level, seed=item_seed)
 
         # Same mild Gaussian prefilter the evaluator applies, in the same position:
         # last step before the image reaches the model, after any degradation. Training on
@@ -107,7 +124,7 @@ class MultimodalDocumentDataset(Dataset):
             "prompt_text": prompt_text,
             "target_text": target_text,
             "target_json": sample.target_json,
-            "grounding_bboxes": sample.grounding_bboxes,
+            "grounding_bboxes": boxes,
             "task_name": sample.task_name
         }
 

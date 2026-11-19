@@ -62,6 +62,7 @@ from src.data.dataset import MultimodalDocumentDataset, DocumentDataCollator
 from src.data.split_utils import create_stratified_grouped_split
 from src.losses.geometry_loss import (
     giou_loss, bbox_l1_loss, extract_grounding_bbox_tensor)
+from src.models.spatial_readout import AttentionBoxHead, merged_token_centres
 
 EPOCHS = int(os.environ.get("EPOCHS", "3"))
 HEAD_LR = float(os.environ.get("HEAD_LR", "1e-3"))
@@ -77,6 +78,26 @@ FIELDS = ["company", "date", "address", "total"]
 # within a few thousandths of each other, so without a floor the verdict reduces
 # to the sign of noise.
 MARGIN = 0.01
+# "random" mixes all six levels, but L1/L3 apply Affine/Perspective/Elastic to the
+# image while the target boxes stay put, so part of the targets are misplaced.
+# DEGRADATION=L0 scores the heads on clean scans where boxes match the pixels.
+DEGRADATION = os.environ.get("DEGRADATION", "random")
+# Token-level heads (supervisor's skip-connection question, 13.10.2026). Each
+# reads the visual tokens one by one through a per-field attention query:
+#   attn_merger   visual.merger outputs -- straight from the projector, bypassing
+#                 the decoder: the skip connection itself;
+#   attn_decoder  last decoder layer at the image-token positions.
+# Same verdict rule as above, fixed before the run: signal means held-out geo
+# below blind by more than MARGIN.
+TOKEN_HEADS = ("attn_merger", "attn_decoder")
+_CAPTURED = {}
+
+
+def apply_head(head, head_input):
+    """Pooled heads take one vector; token heads take (tokens, centres)."""
+    if isinstance(head_input, tuple):
+        return head(*head_input)
+    return head(head_input)
 
 
 def log(message):
@@ -137,9 +158,20 @@ def pooled_inputs(model, batch, device):
         img = (input_ids == IMAGE_TOKEN_ID).unsqueeze(-1).float()
         pooled_image = ((last * img).sum(1) / img.sum(1).clamp(min=1)
                         if img.sum() > 0 else pooled_global)
+        if input_ids.shape[0] != 1:
+            raise ValueError("token-level heads read one document at a time")
+        centres = merged_token_centres(batch["image_grid_thw"]).to(device)
+        decoder_tokens = last[0][input_ids[0] == IMAGE_TOKEN_ID]
+        merger_tokens = _CAPTURED.pop("merger").float()
+        if not (merger_tokens.shape[0] == decoder_tokens.shape[0] == centres.shape[0]):
+            raise RuntimeError(
+                "visual token counts disagree: merger %d, decoder %d, grid %d"
+                % (merger_tokens.shape[0], decoder_tokens.shape[0], centres.shape[0]))
     return {"blind": torch.zeros_like(pooled_global),
             "global": pooled_global,
-            "image": pooled_image}
+            "image": pooled_image,
+            "attn_merger": (merger_tokens, centres),
+            "attn_decoder": (decoder_tokens, centres)}
 
 
 def evaluate(model, heads, loader, device, limit=0):
@@ -154,7 +186,7 @@ def evaluate(model, heads, loader, device, limit=0):
             device=device, multi_slot=True)
         with torch.no_grad():
             for name, head in heads.items():
-                l_giou, l_l1 = geo_terms(head(inputs[name]), gt)
+                l_giou, l_l1 = geo_terms(apply_head(head, inputs[name]), gt)
                 if l_giou is None:
                     continue
                 sums[name][0] += float(l_giou) + float(l_l1)
@@ -189,14 +221,14 @@ def main():
         processor.tokenizer.padding_side = "right"
 
     collator = DocumentDataCollator(processor=processor)
-    dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
+    dataset = MultimodalDocumentDataset(train_samples, degradation_level=DEGRADATION, seed=42)
     loader = DataLoader(dataset, batch_size=1, shuffle=False, collate_fn=collator)
     # Company-disjoint held-out split. The heads are scored here, not on the
     # documents they were fitted to: `global` and `image` get a distinct input
     # vector per document and can memorise a small training set, while `blind`
     # cannot by construction, so a training-set comparison would flatter them
     # both for the wrong reason.
-    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level="random", seed=42)
+    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level=DEGRADATION, seed=42)
     val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, collate_fn=collator)
     log("[DATA] %d held-out documents, no company shared with train" % len(val_samples))
 
@@ -213,13 +245,21 @@ def main():
     for p in model.parameters():
         p.requires_grad = False
 
+    mergers = [m for n, m in model.named_modules() if n.endswith("visual.merger")]
+    if len(mergers) != 1:
+        raise RuntimeError("expected one visual.merger module, found %d" % len(mergers))
+    mergers[0].register_forward_hook(
+        lambda module, args, output: _CAPTURED.__setitem__("merger", output.detach()))
+
     hidden = model.config.hidden_size if hasattr(model.config, "hidden_size") else 1536
     heads = {
         name: BoxHead(hidden, 4, mean_box).to(device).float()
         for name in ("blind", "global", "image")
     }
+    for name in TOKEN_HEADS:
+        heads[name] = AttentionBoxHead(hidden, 4, mean_box=mean_box).to(device).float()
     optimisers = {n: torch.optim.AdamW(h.parameters(), lr=HEAD_LR) for n, h in heads.items()}
-    log("[HEADS] blind / global / image, lr=%g, %d epoch(s), backbone frozen"
+    log("[HEADS] blind / global / image / attn_merger / attn_decoder, lr=%g, %d epoch(s), backbone frozen"
         % (HEAD_LR, EPOCHS))
 
     history = {name: [] for name in heads}
@@ -236,7 +276,7 @@ def main():
                 device=device, multi_slot=True)
 
             for name, head in heads.items():
-                l_giou, l_l1 = geo_terms(head(inputs[name]), gt)
+                l_giou, l_l1 = geo_terms(apply_head(head, inputs[name]), gt)
                 if l_giou is None:
                     continue
                 loss = l_giou + l_l1
@@ -272,6 +312,7 @@ def main():
         "epochs": EPOCHS,
         "head_lr": HEAD_LR,
         "backbone": "frozen",
+        "degradation": DEGRADATION,
         "blind_baselines": {"single_mean_box": 1.3544, "per_field_mean_box": 1.1097},
         "run4_observed_geo_loss": "~1.2, no downward trend over 6 epochs",
         "history": history,
@@ -288,6 +329,12 @@ def main():
             "image_minus_blind": final["image"] - final["blind"],
             "pooled_input_carries_localisation": final["global"] < final["blind"] - MARGIN,
             "image_pooling_would_help": final["image"] < final["global"] - MARGIN,
+            "attn_merger_minus_blind": final["attn_merger"] - final["blind"],
+            "attn_decoder_minus_blind": final["attn_decoder"] - final["blind"],
+            "skip_connection_carries_localisation":
+                final["attn_merger"] < final["blind"] - MARGIN,
+            "decoder_tokens_carry_localisation":
+                final["attn_decoder"] < final["blind"] - MARGIN,
         },
     }
     os.makedirs(os.path.dirname(OUT_PATH) or ".", exist_ok=True)
@@ -299,6 +346,8 @@ def main():
     log("  blind  %.4f   (constant input: the score of knowing nothing)" % final["blind"])
     log("  global %.4f   (what the trainer feeds the head today)" % final["global"])
     log("  image  %.4f   (image tokens only)" % final["image"])
+    log("  attn_merger  %.4f   (projector tokens, skip connection)" % final["attn_merger"])
+    log("  attn_decoder %.4f   (decoder states at image tokens)" % final["attn_decoder"])
     log("on the documents the heads were fitted to: blind %.4f  global %.4f  image %.4f"
         % (final_train["blind"], final_train["global"], final_train["image"]))
     log("=" * 70)

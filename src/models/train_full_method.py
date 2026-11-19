@@ -61,6 +61,7 @@ from src.losses.geometry_loss import (
     extract_grounding_bbox_tensor
 )
 from src.models.memory_utils import maybe_trim_cuda_cache
+from src.models.spatial_readout import AttentionBoxHead, GEO_READOUTS, predict_field_boxes
 from src.evaluation.metrics import calculate_entity_f1, extract_json_from_response
 from src.augmentations.degradations import (
     apply_degradation, apply_reading_prefilter)
@@ -107,11 +108,21 @@ def train_full_method_with_geometry_loss(
     max_length: int = 1024,
     max_grad_norm: float = 1.0,
     dry_run: bool = False,
-    device: Optional[str] = None
+    device: Optional[str] = None,
+    geo_readout: str = "pooled",
+    transform_boxes: bool = False,
+    head_lr: Optional[float] = None
 ) -> Dict[str, Any]:
     """
     Trains the full proposed method (Cross-Modal LoRA + Geometry-Aware Loss + Spatial Grounding Head).
+
+    The last three arguments default to the run-4 behaviour. Run 5 sets
+    geo_readout="merger_attention" (box head reads the visual.merger tokens, the
+    skip connection), transform_boxes=True (boxes follow the geometric
+    augmentations) and an explicit head learning rate.
     """
+    if geo_readout not in GEO_READOUTS:
+        raise ValueError("geo_readout must be one of %s, got %r" % (GEO_READOUTS, geo_readout))
     os.makedirs(output_dir, exist_ok=True)
     start_time = time.time()
 
@@ -206,14 +217,16 @@ def train_full_method_with_geometry_loss(
         processor.tokenizer.padding_side = "right"
 
     # 3. Setup Datasets (Train with random online degradation augmentation; Val clean L0)
-    train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42)
+    train_dataset = MultimodalDocumentDataset(train_samples, degradation_level="random", seed=42,
+                                              transform_boxes=transform_boxes)
     # Validation loss drives checkpoint selection, so it is measured on the same
     # distribution the model is trained and reported on. degradation_level=None made
     # it clean-only, which selected for pretrained behaviour rather than robustness.
     # set_epoch is never called on this dataset, so epoch stays 0 and every validation
     # document keeps one fixed level for the whole run: degradation-aware, still
     # deterministic, still comparable across epochs.
-    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level="random", seed=42)
+    val_dataset = MultimodalDocumentDataset(val_samples, degradation_level="random", seed=42,
+                                            transform_boxes=transform_boxes)
     collator = DocumentDataCollator(processor=processor, max_length=max_length)
     # Merchant-frequency prior damping: the 7 largest chains hold ~44% of SROIE, which
     # teaches the model to emit a frequent training merchant instead of reading the image.
@@ -313,12 +326,30 @@ def train_full_method_with_geometry_loss(
         raw_visual.forward = full_no_grad_visual_fwd
 
     hidden_size = getattr(model.config, "hidden_size", 1536)
-    bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size, num_fields=4).to(device)
+    captured = {}
+    if geo_readout == "merger_attention":
+        if batch_size != 1:
+            raise ValueError("geo_readout='merger_attention' needs batch_size=1")
+        # Mean training box seeds the head's size bias, as in the diagnostic.
+        field_boxes = torch.tensor(
+            [[smp.grounding_bboxes.get(f, [0, 0, 0, 0]) for f in ["company", "date", "address", "total"]]
+             for smp in train_samples], dtype=torch.float32).reshape(-1, 4) / 1000.0
+        mean_box = field_boxes[field_boxes.sum(dim=-1) > 0].mean(dim=0).clamp(1e-3, 1 - 1e-3)
+        bbox_head = AttentionBoxHead(hidden_size, 4, mean_box=mean_box).to(device)
+        # The hook keeps the graph: the geometry loss must reach the merger adapters.
+        raw_visual.merger.register_forward_hook(
+            lambda module, args, output: captured.__setitem__("merger", output))
+        print(f"[GEO] readout=merger_attention (skip connection), mean box {mean_box.tolist()}")
+    else:
+        bbox_head = DocumentBBoxRegressionHead(hidden_size=hidden_size, num_fields=4).to(device)
+        print("[GEO] readout=pooled (mean of last decoder layer, run 1-4)")
+    print(f"[GEO] boxes follow geometric augmentations: {transform_boxes}")
 
     # 6. Setup 8-bit Paged Optimizer with Differential Learning Rate and Scheduler
     peft_params = list(filter(lambda p: p.requires_grad, peft_model.parameters()))
     head_params = list(filter(lambda p: p.requires_grad, bbox_head.parameters()))
-    head_lr = bbox_head_learning_rate(learning_rate)
+    if head_lr is None:
+        head_lr = bbox_head_learning_rate(learning_rate)
     param_groups = [
         {"params": peft_params, "lr": learning_rate, "weight_decay": 0.01},
         {"params": head_params, "lr": head_lr, "weight_decay": 0.01}
@@ -360,6 +391,7 @@ def train_full_method_with_geometry_loss(
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         running_loss = 0.0
+        train_geo_sum, train_geo_n = 0.0, 0
         optimizer.zero_grad()
         pbar = tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}")
 
@@ -381,13 +413,11 @@ def train_full_method_with_geometry_loss(
                 output_hidden_states=True
             )
 
-            # Extract continuous differentiable bounding box predictions from decoder hidden states
+            # Differentiable box predictions, from the representation geo_readout names
             if outputs.hidden_states is not None and len(outputs.hidden_states) > 0:
-                last_hidden = outputs.hidden_states[-1]
-                mask_exp = attention_mask.unsqueeze(-1)
-                pooled_rep = (last_hidden * mask_exp).sum(dim=1) / mask_exp.sum(dim=1).clamp(min=1)
-                pred_boxes_norm = bbox_head(pooled_rep.to(bbox_head.mlp[0].weight.dtype))
-                pred_boxes = pred_boxes_norm * 1000.0
+                pred_boxes = predict_field_boxes(
+                    geo_readout, bbox_head, outputs.hidden_states[-1], attention_mask,
+                    captured.pop("merger", None), image_grid_thw)
             else:
                 pred_boxes = None
 
@@ -409,6 +439,9 @@ def train_full_method_with_geometry_loss(
             step_loss = total_loss.item() * gradient_accumulation_steps
             running_loss += step_loss
             last_geo_loss = float(loss_dict.get("geo_loss", 0.0))
+            if last_geo_loss > 0:
+                train_geo_sum += last_geo_loss
+                train_geo_n += 1
 
             del outputs, input_ids, attention_mask, labels, pixel_values, total_loss, loss_dict
             if image_grid_thw is not None:
@@ -456,6 +489,7 @@ def train_full_method_with_geometry_loss(
         peft_model.eval()
         bbox_head.eval()
         val_loss_accum = 0.0
+        val_geo_sum, val_geo_n = 0.0, 0
         with torch.no_grad():
             for v_idx, v_batch in enumerate(val_loader):
                 v_ids = v_batch["input_ids"].to(device)
@@ -470,14 +504,34 @@ def train_full_method_with_geometry_loss(
                     attention_mask=v_mask,
                     labels=v_lbls,
                     pixel_values=v_pix,
-                    image_grid_thw=v_grid
+                    image_grid_thw=v_grid,
+                    output_hidden_states=True
                 )
                 val_loss_accum += float(v_out.loss.item())
+                # Geometry term on company-disjoint documents, unweighted: the number
+                # the blind head scores 0.973 on in runners/diagnose_geometry_head.py.
+                v_pred = predict_field_boxes(
+                    geo_readout, bbox_head, v_out.hidden_states[-1], v_mask,
+                    captured.pop("merger", None), v_grid)
+                v_gt = extract_grounding_bbox_tensor(
+                    v_batch.get("grounding_bboxes", []),
+                    target_keys=["company", "date", "address", "total"],
+                    device=device, multi_slot=True)
+                v_geo = float(loss_module(nll_loss=v_out.loss, pred_boxes=v_pred, gt_boxes=v_gt,
+                                          current_epoch=float(epoch))["geo_loss"])
+                if v_geo > 0:
+                    val_geo_sum += v_geo
+                    val_geo_n += 1
+                del v_pred, v_gt
                 del v_out, v_ids, v_mask, v_lbls, v_pix
                 if v_grid is not None:
                     del v_grid
                 maybe_trim_cuda_cache(v_idx)
         val_loss = val_loss_accum / max(1, len(val_loader))
+        val_geo = val_geo_sum / max(1, val_geo_n)
+        train_geo = train_geo_sum / max(1, train_geo_n)
+        print(f"[GEO] epoch {epoch}: train geo {train_geo:.4f} | held-out geo {val_geo:.4f} "
+              f"(blind head 0.973)")
 
         # Stratified generative validation on hold-out company-disjoint set (10x L0, 10x L1, 10x L2, 10x L3)
         # Evaluated every epoch: skipping epoch 1 disarmed the collapse guard below
@@ -574,6 +628,8 @@ def train_full_method_with_geometry_loss(
             "train_loss": float(epoch_loss),
             "val_loss": float(val_loss),
             "val_gen_f1": float(val_gen_f1),
+            "train_geo_loss": float(train_geo),
+            "val_geo_loss": float(val_geo),
             "checkpoint_taken": bool(is_better),
         })
 
@@ -591,6 +647,9 @@ def train_full_method_with_geometry_loss(
         "learning_rate": learning_rate,
         "parameter_audit": param_audit,
         "spatial_head_saved": True,
+        "geo_readout": geo_readout,
+        "transform_boxes": bool(transform_boxes),
+        "head_lr": head_lr,
         "loss_configuration": {
             "lambda_max": lambda_max,
             "e_warmup": e_warmup,
@@ -638,6 +697,12 @@ if __name__ == "__main__":
     parser.add_argument("--e_warmup", type=float, default=2.0)
     parser.add_argument("--standard_lora", action="store_true", help="Use standard language-only LoRA instead of Targeted Cross-Modal LoRA (for Ablation B)")
     parser.add_argument("--dry_run", action="store_true")
+    parser.add_argument("--geo_readout", choices=GEO_READOUTS, default="pooled",
+                        help="pooled = run 1-4; merger_attention = skip connection from visual.merger (run 5)")
+    parser.add_argument("--transform_boxes", action="store_true",
+                        help="move field boxes with the geometric augmentations (run 5)")
+    parser.add_argument("--head_lr", type=float, default=None,
+                        help="box-head learning rate; default is bbox_head_learning_rate(lr)")
 
     args = parser.parse_args()
     train_full_method_with_geometry_loss(
@@ -652,6 +717,9 @@ if __name__ == "__main__":
         lambda_max=args.lambda_max,
         e_warmup=args.e_warmup,
         use_targeted_lora=not args.standard_lora,
-        dry_run=args.dry_run
+        dry_run=args.dry_run,
+        geo_readout=args.geo_readout,
+        transform_boxes=args.transform_boxes,
+        head_lr=args.head_lr
     )
 

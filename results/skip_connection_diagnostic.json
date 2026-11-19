@@ -1,0 +1,155 @@
+{
+  "question": "does the pooled representation carry field localisation?",
+  "adapter": "results/checkpoints/qwen2_vl_full_method_geoloss",
+  "epochs": 3,
+  "head_lr": 0.001,
+  "backbone": "frozen",
+  "blind_baselines": {
+    "single_mean_box": 1.3544,
+    "per_field_mean_box": 1.1097
+  },
+  "run4_observed_geo_loss": "~1.2, no downward trend over 6 epochs",
+  "history": {
+    "blind": [
+      {
+        "epoch": 1,
+        "train_geo": 0.998067084362156,
+        "held_out_geo": 0.9768975616565773,
+        "train_giou": 0.8658853435349242,
+        "train_l1": 0.13218174082723178
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9702605934099895,
+        "held_out_geo": 0.9735508853835719,
+        "train_giou": 0.836244377131774,
+        "train_l1": 0.13401621627821544
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.9704007550899949,
+        "held_out_geo": 0.9730974185270268,
+        "train_giou": 0.8351150053962368,
+        "train_l1": 0.135285749693758
+      }
+    ],
+    "global": [
+      {
+        "epoch": 1,
+        "train_geo": 0.9730197138283576,
+        "held_out_geo": 0.9821360745764041,
+        "train_giou": 0.8432683712132624,
+        "train_l1": 0.12975134261509524
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9621761099061119,
+        "held_out_geo": 0.9851643526619607,
+        "train_giou": 0.8315812461287062,
+        "train_l1": 0.13059486377740576
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.963954199230838,
+        "held_out_geo": 0.9618380177807022,
+        "train_giou": 0.834947858569778,
+        "train_l1": 0.12900634066106004
+      }
+    ],
+    "image": [
+      {
+        "epoch": 1,
+        "train_geo": 0.9684088308120442,
+        "held_out_geo": 0.9805495517921972,
+        "train_giou": 0.8366501934060426,
+        "train_l1": 0.13175863740600158
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9527269758358076,
+        "held_out_geo": 0.9820587054549993,
+        "train_giou": 0.8233731987877427,
+        "train_l1": 0.12935377704806486
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.9750484801028098,
+        "held_out_geo": 1.0407737110342299,
+        "train_giou": 0.8393978565374267,
+        "train_l1": 0.13565062356538304
+      }
+    ],
+    "attn_merger": [
+      {
+        "epoch": 1,
+        "train_geo": 1.0106694228703452,
+        "held_out_geo": 1.014497697353363,
+        "train_giou": 0.8654490893689272,
+        "train_l1": 0.14522033350141805
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9687506077863346,
+        "held_out_geo": 0.9781486798118759,
+        "train_giou": 0.8367080199941297,
+        "train_l1": 0.13204258779220493
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.9443882655073828,
+        "held_out_geo": 0.9670024242374923,
+        "train_giou": 0.8211862930627627,
+        "train_l1": 0.12320197244462008
+      }
+    ],
+    "attn_decoder": [
+      {
+        "epoch": 1,
+        "train_geo": 1.0134904853198852,
+        "held_out_geo": 1.0065800572162147,
+        "train_giou": 0.8626552090745105,
+        "train_l1": 0.15083527624537454
+      },
+      {
+        "epoch": 2,
+        "train_geo": 0.9670145972379457,
+        "held_out_geo": 0.9732186803696575,
+        "train_giou": 0.8318892426301385,
+        "train_l1": 0.13512535460780714
+      },
+      {
+        "epoch": 3,
+        "train_geo": 0.954024177608646,
+        "held_out_geo": 0.9754960190627601,
+        "train_giou": 0.8237157702167458,
+        "train_l1": 0.13030840739190022
+      }
+    ]
+  },
+  "scored_on": "held-out, company-disjoint",
+  "final_held_out_geo": {
+    "blind": 0.9730974185270268,
+    "global": 0.9618380177807022,
+    "image": 1.0407737110342299,
+    "attn_merger": 0.9670024242374923,
+    "attn_decoder": 0.9754960190627601
+  },
+  "final_train_geo": {
+    "blind": 0.9704007550899949,
+    "global": 0.963954199230838,
+    "image": 0.9750484801028098,
+    "attn_merger": 0.9443882655073828,
+    "attn_decoder": 0.954024177608646
+  },
+  "meaningful_margin": 0.01,
+  "verdict": {
+    "global_minus_blind": -0.011259400746324588,
+    "image_minus_blind": 0.06767629250720308,
+    "pooled_input_carries_localisation": true,
+    "image_pooling_would_help": false,
+    "attn_merger_minus_blind": -0.006094994289534528,
+    "attn_decoder_minus_blind": 0.002398600535733264,
+    "skip_connection_carries_localisation": false,
+    "decoder_tokens_carry_localisation": false
+  }
+}

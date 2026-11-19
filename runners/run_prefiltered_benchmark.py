@@ -33,11 +33,13 @@ if _PROJECT_ROOT not in sys.path:
 os.chdir(_PROJECT_ROOT)
 
 import gc
+from functools import partial
 import torch
 from PIL import Image
 
 from src.augmentations.degradations import apply_reading_prefilter, SHARPNESS_FLOOR
 from src.evaluation.evaluator import DocumentEvaluator
+from src.evaluation.resume_io import atomic_json_dump, load_partial_predictions
 from src.evaluation.baselines.cascade_baseline import CascadeOCRExtractor
 from src.evaluation.baselines.donut_baseline import DonutDocumentExtractor
 from src.evaluation.baselines.qwen2_vl_baseline import (
@@ -63,6 +65,12 @@ MODELS = [
     ("4_Qwen2VL_CrossModalLoRA", Qwen2VLTargetedLoRAExtractor),
     ("5_Qwen2VL_GeoLoss", Qwen2VLGeoLossExtractor),
     ("6_Ours_FullMethod", Qwen2VLFullMethodExtractor),
+    # Run 5: geometry head on visual.merger tokens (skip connection), boxes moved
+    # with the geometric augmentations. Inference reads only the LoRA adapter, so
+    # the run-4 extractor serves it unchanged; skipped until the weights exist.
+    ("7_Ours_FullMethod_SkipGeo", partial(
+        Qwen2VLFullMethodExtractor,
+        adapter_path="results/checkpoints/qwen2_vl_full_method_run5_skipgeo")),
 ]
 
 
@@ -116,12 +124,9 @@ for key, cls in MODELS:
     log("=" * 64)
 
     partial = os.path.join(PARTIAL_DIR, f"{key}.jsonl")
-    done = {}
-    if os.path.exists(partial):
-        for line in open(partial, encoding="utf-8"):
-            if line.strip():
-                r = json.loads(line)
-                done[r["id"]] = r
+    # Survives a power cut: an unfinished last line is cut off, not fatal.
+    done = load_partial_predictions(partial)
+    if done:
         log(f"[RESUME] {len(done)} predictions on disk")
 
     todo = [s for s in samples if s["id"] not in done]
@@ -136,8 +141,7 @@ for key, cls in MODELS:
                 log(f"[SKIP] weights not found at '{adapter}'")
                 report[key] = {"status": "SKIPPED_NOT_TRAINED",
                                "reason": f"Checkpoint weights not found at {adapter}"}
-                json.dump(report, open(OUT_PATH, "w", encoding="utf-8"),
-                          indent=2, ensure_ascii=False)
+                atomic_json_dump(report, OUT_PATH)
                 continue
         try:
             if hasattr(extractor, "load_model"):
@@ -145,8 +149,7 @@ for key, cls in MODELS:
         except Exception as e:
             log(f"[SKIP] failed to load: {e}")
             report[key] = {"status": "SKIPPED_NOT_TRAINED", "reason": str(e)}
-            json.dump(report, open(OUT_PATH, "w", encoding="utf-8"),
-                      indent=2, ensure_ascii=False)
+            atomic_json_dump(report, OUT_PATH)
             continue
 
         t0 = time.time()
@@ -171,7 +174,7 @@ for key, cls in MODELS:
     predictions = [done[s["id"]] for s in samples if s["id"] in done]
     r = evaluator.evaluate_predictions(predictions, seen_companies=seen_companies)
     report[key] = r
-    json.dump(report, open(OUT_PATH, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    atomic_json_dump(report, OUT_PATH)
 
     o = r["overall_summary"]
     lv = r["metrics_by_degradation_level"]
