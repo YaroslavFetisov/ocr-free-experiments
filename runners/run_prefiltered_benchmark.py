@@ -40,6 +40,7 @@ from PIL import Image
 from src.augmentations.degradations import apply_reading_prefilter, SHARPNESS_FLOOR
 from src.evaluation.evaluator import DocumentEvaluator
 from src.evaluation.resume_io import atomic_json_dump, load_partial_predictions
+from src.evaluation.model_selection import select_models
 from src.evaluation.baselines.cascade_baseline import CascadeOCRExtractor
 from src.evaluation.baselines.donut_baseline import DonutDocumentExtractor
 from src.evaluation.baselines.qwen2_vl_baseline import (
@@ -72,6 +73,10 @@ MODELS = [
         Qwen2VLFullMethodExtractor,
         adapter_path="results/checkpoints/qwen2_vl_full_method_run5_skipgeo")),
 ]
+# MODELS_ONLY=key1,key2 runs a subset; LOAD_IN_4BIT=0 loads Qwen2-VL in bf16.
+# Unset, both leave the list exactly as runs 1-5 used it.
+LOAD_IN_4BIT = os.environ.get("LOAD_IN_4BIT", "1") != "0"
+MODELS = select_models(MODELS, os.environ.get("MODELS_ONLY"), LOAD_IN_4BIT)
 
 
 def log(m):
@@ -90,6 +95,7 @@ for s in all_samples:
         samples.append(s)
         counts[lvl] = counts.get(lvl, 0) + 1
 log(f"[DATA] {len(samples)} samples, per level: {counts}")
+log(f"[MODELS] {[k for k, _ in MODELS]} | Qwen2-VL {'4-bit' if LOAD_IN_4BIT else 'bf16'}")
 log(f"[FILTER] Adaptive reading prefilter on every image: exposure normalisation, "
     f"then blur sigma={PREFILTER_SIGMA} above the sharpness floor or an unsharp mask "
     f"below it (SHARPNESS_FLOOR={SHARPNESS_FLOOR})")
