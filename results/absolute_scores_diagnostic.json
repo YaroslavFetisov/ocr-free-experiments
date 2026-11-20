@@ -1,0 +1,102 @@
+{
+  "question": "why zero-shot Qwen2-VL-2B scores 0.34 here vs 0.94-0.95 in Loem & Hosaka (2025)",
+  "n_docs": 50,
+  "configs": {
+    "zeroshot_4bit_768_prefilter": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.3864285714285714,
+      "anls": 0.6000998020755647,
+      "lenient_field_accuracy": 0.51,
+      "lenient_by_field": {
+        "company": 0.58,
+        "date": 0.58,
+        "address": 0.5,
+        "total": 0.38
+      },
+      "model": "zeroshot",
+      "load_in_4bit": true,
+      "max_pixels": 589824,
+      "prefilter": true
+    },
+    "zeroshot_bf16_768_prefilter": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.79,
+      "anls": 0.9190242883874056,
+      "lenient_field_accuracy": 0.865,
+      "lenient_by_field": {
+        "company": 0.92,
+        "date": 0.84,
+        "address": 0.84,
+        "total": 0.86
+      },
+      "model": "zeroshot",
+      "load_in_4bit": false,
+      "max_pixels": 589824,
+      "prefilter": true
+    },
+    "zeroshot_bf16_1280_prefilter": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.79,
+      "anls": 0.9301103235009167,
+      "lenient_field_accuracy": 0.88,
+      "lenient_by_field": {
+        "company": 0.92,
+        "date": 0.82,
+        "address": 0.88,
+        "total": 0.9
+      },
+      "model": "zeroshot",
+      "load_in_4bit": false,
+      "max_pixels": 1638400,
+      "prefilter": true
+    },
+    "zeroshot_bf16_1280_raw": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.825,
+      "anls": 0.9323027731991147,
+      "lenient_field_accuracy": 0.875,
+      "lenient_by_field": {
+        "company": 0.92,
+        "date": 0.86,
+        "address": 0.8,
+        "total": 0.92
+      },
+      "model": "zeroshot",
+      "load_in_4bit": false,
+      "max_pixels": 1638400,
+      "prefilter": false
+    },
+    "method_4bit_768_prefilter": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.525,
+      "anls": 0.8130804293256065,
+      "lenient_field_accuracy": 0.64,
+      "lenient_by_field": {
+        "company": 0.68,
+        "date": 0.54,
+        "address": 0.74,
+        "total": 0.6
+      },
+      "model": "method",
+      "load_in_4bit": true,
+      "max_pixels": 589824,
+      "prefilter": true
+    },
+    "method_bf16_1280_prefilter": {
+      "n_docs": 50,
+      "entity_f1_benchmark": 0.865,
+      "anls": 0.9693914245762396,
+      "lenient_field_accuracy": 0.915,
+      "lenient_by_field": {
+        "company": 0.92,
+        "date": 0.84,
+        "address": 0.92,
+        "total": 0.98
+      },
+      "model": "method",
+      "load_in_4bit": false,
+      "max_pixels": 1638400,
+      "prefilter": true
+    }
+  }
+}
