@@ -150,6 +150,14 @@ def format_h1_caption(stats, key=H1_ANLS_KEY, alpha=0.05):
         % (p, verdict)
 
 
+def format_sample_caption(bench, key="6_Ours_FullMethod"):
+    """How many images the report scored, read from the report itself."""
+    counts = [m["count"] for m in bench[key]["metrics_by_degradation_level"].values()]
+    if len(set(counts)) != 1:
+        raise ValueError("unequal samples per level: %s" % counts)
+    return "%d зразків (%d на рівень)" % (sum(counts), counts[0])
+
+
 def fig_degradation_curves(bench, stats):
     fig = new_fig(9.0, 9.4)
     axes = fig.subplots(3, 1, sharex=True,
@@ -203,7 +211,7 @@ def fig_degradation_curves(bench, stats):
 
     titled(fig,
            "Криві стійкості: Entity F1 за рівнями деградації $L_0 \\dots L_5$",
-           "900 зразків (150 на рівень), SROIE Task 3. Рівні $L_1 \\dots L_4$ — різні "
+           format_sample_caption(bench) + ", SROIE Task 3. Рівні $L_1 \\dots L_4$ — різні "
            "типи спотворень, а не зростаюча важкість; $L_5$ — комбінований.\n"
            "Крива тут описова (Entity F1); " + format_h1_caption(stats),
            top=0.885, y_title=0.985, y_sub=0.955)

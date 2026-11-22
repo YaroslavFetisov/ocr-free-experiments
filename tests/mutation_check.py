@@ -209,8 +209,8 @@ MUTATIONS = [
      "cell redirected, its old output left standing"),
 
     ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     "Runner helper ready. RUN_TAG = 'full2082'",
      "Runner helper ready. RUN_TAG = 'run4'",
-     "Runner helper ready. RUN_TAG = 'run3'",
      "tests/test_notebook_records.py::TestStoredOutputsMatchTheirSource",
      "stored output echoes a stale RUN_TAG"),
 
@@ -219,6 +219,32 @@ MUTATIONS = [
      '"## 5. \\u0413\\u0440\\u0430\\u0444\\u0456\\u043a\\u0438 (300 DPI)',
      "tests/test_notebook_records.py::TestNotebooksAreEnglishOnly",
      "Ukrainian text enters a notebook"),
+
+    # Run All destroying checkpoints that are not in git
+    ("src/evaluation/notebook_artifacts.py",
+     'if state == "complete" and not force:',
+     'if False:',
+     "tests/test_notebook_artifacts.py::TestLoadOrTrain",
+     "a finished checkpoint is trained over"),
+
+    ("src/evaluation/notebook_artifacts.py",
+     'if state == "incomplete" and not force:',
+     'if False:',
+     "tests/test_notebook_artifacts.py::TestLoadOrTrain",
+     "an unfinished checkpoint is overwritten"),
+
+    ("notebooks/02_stage5_full_gpu_benchmark.ipynb",
+     'train_summary_std = load_or_train(',
+     'train_summary_std = (',
+     "tests/test_notebook_records.py::TestNotebooksCannotDestroyCheckpoints",
+     "a notebook cell trains unconditionally"),
+
+    # a figure caption reverting to the sample count of a retired run
+    ("runners/make_publication_plots.py",
+     'return "%d зразків (%d на рівень)" % (sum(counts), counts[0])',
+     'return "900 зразків (150 на рівень)"',
+     "tests/test_publication_plots.py::TestSampleCaptionReadsTheReport",
+     "figure caption stops reading the sample count"),
 
     # documents growing back, or losing the line that says what they are for
     ("notes/DECISIONS.md",

@@ -17,7 +17,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from runners.make_publication_plots import format_h1_caption
+from runners.make_publication_plots import format_h1_caption, format_sample_caption
 
 H1_KEY = "H1: FullMethod vs StandardLoRA [ANLS]"
 
@@ -75,6 +75,32 @@ class TestH1CaptionReadsTheStatsFile(unittest.TestCase):
                         offenders.append("%s:%d" % (node.name, sub.lineno))
         self.assertEqual([], offenders,
             "a hardcoded 0.083 is still built into a figure caption: %s" % offenders)
+
+
+class TestSampleCaptionReadsTheReport(unittest.TestCase):
+    """The curves figure said "900 samples" on a 2082-image report."""
+
+    @staticmethod
+    def _bench(per_level):
+        levels = {"L%d" % i: {"count": per_level} for i in range(6)}
+        return {"6_Ours_FullMethod": {"metrics_by_degradation_level": levels}}
+
+    def test_counts_come_from_the_report(self):
+        caption = format_sample_caption(self._bench(347))
+        self.assertIn("2082", caption)
+        self.assertIn("347", caption)
+        self.assertNotIn("900", caption)
+
+    def test_a_smaller_run_gets_its_own_counts(self):
+        caption = format_sample_caption(self._bench(150))
+        self.assertIn("900", caption)
+        self.assertIn("150", caption)
+
+    def test_unequal_levels_are_an_error(self):
+        bench = self._bench(150)
+        bench["6_Ours_FullMethod"]["metrics_by_degradation_level"]["L3"]["count"] = 149
+        with self.assertRaises(ValueError):
+            format_sample_caption(bench)
 
 
 if __name__ == "__main__":

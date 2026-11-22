@@ -122,6 +122,37 @@ class TestStoredOutputsMatchTheirSource(unittest.TestCase):
             + "\n  ".join(offenders))
 
 
+class TestNotebooksCannotDestroyCheckpoints(unittest.TestCase):
+    """Checkpoints are outside git: Run All must not train over them."""
+
+    TRAIN_CALL = re.compile(
+        r"\b(train_baseline_lora|train_targeted_cross_modal_lora|"
+        r"train_full_method_with_geometry_loss)\(")
+
+    def test_every_training_call_goes_through_load_or_train(self):
+        offenders = []
+        seen = 0
+        for name, nb in _notebooks():
+            for index, cell in enumerate(nb.get("cells", [])):
+                if cell.get("cell_type") != "code":
+                    continue
+                source = "".join(cell.get("source", []))
+                if self.TRAIN_CALL.search(source):
+                    seen += 1
+                    if "load_or_train(" not in source:
+                        offenders.append("%s cell %d" % (name, index))
+        self.assertGreater(seen, 0, "no training cells found -- the rule is inert")
+        self.assertEqual(offenders, [], "\n  ".join(offenders))
+
+    def test_no_training_cell_can_fall_back_to_a_dry_run(self):
+        offenders = []
+        for name, nb in _notebooks():
+            for index, cell in enumerate(nb.get("cells", [])):
+                if cell.get("cell_type") == "code" and "dry_run" in "".join(cell.get("source", [])):
+                    offenders.append("%s cell %d" % (name, index))
+        self.assertEqual(offenders, [], "\n  ".join(offenders))
+
+
 class TestNotebooksAreEnglishOnly(unittest.TestCase):
     """Chat and the .md documents are Ukrainian; nothing inside a notebook is."""
 
