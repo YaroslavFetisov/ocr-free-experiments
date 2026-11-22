@@ -1,0 +1,83 @@
+{
+  "Чи допомогло донавчання: FullMethod vs ZeroShot": {
+    "statistic": 8257.0,
+    "p_value": 0.0002335681289848958,
+    "mean_baseline_drop": 0.16066282420749278,
+    "mean_method_drop": 0.12031700288184438,
+    "drop_reduction": 0.0403458213256484,
+    "significant_at_01": true,
+    "significant_at_05": true,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 159,
+    "n_ties": 188,
+    "effective_n": 159
+  },
+  "H1: FullMethod vs StandardLoRA": {
+    "statistic": 3504.5,
+    "p_value": 0.6416985514666633,
+    "mean_baseline_drop": 0.11743515850144093,
+    "mean_method_drop": 0.12031700288184438,
+    "drop_reduction": -0.0028818443804034533,
+    "significant_at_01": false,
+    "significant_at_05": false,
+    "n_paired_total": 347,
+    "n_non_zero_diffs": 120,
+    "n_ties": 227,
+    "effective_n": 120
+  },
+  "Чи допомогло донавчання: FullMethod vs ZeroShot [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 45399.5,
+    "p_value": 1.957619746549851e-35,
+    "mean_baseline": 0.8210602147962772,
+    "mean_method": 0.9153797640727893,
+    "improvement": 0.0943195492765121,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 30,
+    "effective_n": 317
+  },
+  "H1: FullMethod vs StandardLoRA [ANLS]": {
+    "metric": "anls",
+    "levels": [
+      "L1",
+      "L2",
+      "L3"
+    ],
+    "sidedness": "one-sided",
+    "statistic": 23995.5,
+    "p_value": 0.006526247243515269,
+    "mean_baseline": 0.9084729770395622,
+    "mean_method": 0.9153797640727893,
+    "improvement": 0.006906787033227113,
+    "significant_at_05": true,
+    "significant_at_01": true,
+    "n_paired_total": 347,
+    "n_ties": 61,
+    "effective_n": 286
+  },
+  "bootstrap_rdi_l3": {
+    "0_Qwen2VL_ZeroShot": {
+      "rdi_mean": 80.26337714470353,
+      "ci_lower_95": 77.03898876495444,
+      "ci_upper_95": 83.51063829787235
+    },
+    "3_Qwen2VL_StandardLoRA": {
+      "rdi_mean": 86.73189881194514,
+      "ci_lower_95": 83.85034646942981,
+      "ci_upper_95": 89.4397887761078
+    },
+    "6_Ours_FullMethod": {
+      "rdi_mean": 86.63245411190428,
+      "ci_lower_95": 83.98366850060077,
+      "ci_upper_95": 89.28283642224014
+    }
+  }
+}
