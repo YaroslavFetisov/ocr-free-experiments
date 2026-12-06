@@ -37,7 +37,7 @@ class TestReadme(unittest.TestCase):
     def test_readme_paths_exist(self):
         text = _read("README.md")
         for path in ["src", "runners", "tests", "configs/base_training.yaml", "notebooks", "data/cache_sroie",
-                     "results/benchmark_2082", "Dockerfile"]:
+                     "results/benchmark_2082", "Dockerfile", "results/degradation_comparison_grid.png"]:
             self.assertIn(path, text, path)
             self.assertTrue(os.path.exists(os.path.join(ROOT, path)), path)
 

@@ -4,13 +4,9 @@ Parameter-efficient fine-tuning of an OCR-free vision-language model for key inf
 
 The model reads the image directly and returns JSON. There is no separate OCR stage whose errors would propagate into the result. The method adapts **less than 1 % of the parameters** of Qwen2-VL-2B-Instruct and trains on a single 12 GB consumer GPU.
 
-```mermaid
-flowchart LR
-    A[Document image] --> B[Vision encoder<br/>frozen]
-    B --> C[Modal projector<br/>visual.merger + LoRA]
-    C --> D[Language decoder<br/>attention + MLP with LoRA]
-    D --> E[JSON: company, date,<br/>address, total]
-```
+![Degradation levels L0–L5 of the robustness benchmark](results/degradation_comparison_grid.png)
+
+*The six degradation levels of the robustness benchmark, from a clean scan (L0) to combined elastic warp, defocus, noise and shadows (L5).*
 
 ## Highlights
 
