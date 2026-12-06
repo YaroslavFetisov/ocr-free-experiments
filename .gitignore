@@ -1,14 +1,33 @@
-# Проміжні артефакти прогонів (великі, відтворювані, не потрібні в історії)
+# Intermediate run artefacts (large, reproducible)
 results/zeroshot_predictions.jsonl
 results/l1_ablation_predictions.jsonl
 results/*_partial/
 results/_smoke*/
 
-# Ваги моделей
+# Run logs and completion markers
+results/*_log.txt
+results/*_DONE.txt
+*.log
+
+# Model weights
 results/checkpoints/
+
+# Machine-specific PowerShell launchers
+*.ps1
+
+# Local working notes and data that are not part of the experiments
+notes/
+data/cache_sroie/ukraininan _data_set/
 
 # Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ipynb_checkpoints/
+
+# Environments and editors
+.venv/
+venv/
+.env
+.vscode/
+.idea/

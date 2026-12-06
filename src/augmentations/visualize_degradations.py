@@ -1,6 +1,6 @@
 """
 Visualization utility for Document Degradation Levels (L0 - L5).
-Generates high-resolution comparative figures (300 DPI) for Master's Thesis.
+Generates high-resolution comparative figures (300 DPI) of the degradation levels.
 """
 
 import os
@@ -118,7 +118,7 @@ def generate_degradation_grid(
 
     plt.suptitle(
         "Controlled Synthetic Document Degradation Scale (L0 - L5)\n"
-        "Master's Thesis Research Benchmark Suite",
+        "SROIE Robustness Benchmark",
         fontsize=14,
         fontweight="bold",
         y=0.98

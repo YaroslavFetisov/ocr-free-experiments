@@ -25,8 +25,10 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The working documents live in notes/, kept out of git via .git/info/exclude.
+# The working documents live in notes/, which is git-ignored.
 DOCS = os.path.join(ROOT, "notes")
+if not os.path.isdir(DOCS):  # a public clone has no working documents; nothing to check
+    raise unittest.SkipTest("notes/ is local-only (.gitignore)")
 CANON = os.path.join(DOCS, "HYPOTHESES.md")
 
 # Files that discuss the hypotheses but must not restate their numeric criteria.

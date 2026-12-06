@@ -1,5 +1,5 @@
 # Dockerfile for OCR-free VLM Document AI Experimentation
-# Master's Thesis: Training Method for OCR-free Multimodal Document Analysis
+# Targeted cross-modal adaptation of an OCR-free document model
 FROM nvidia/cuda:12.1.1-cudnn8-devel-ubuntu22.04
 
 # Environment variables

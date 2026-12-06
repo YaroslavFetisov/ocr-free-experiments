@@ -19,8 +19,10 @@ import os
 import re
 import unittest
 
-# The working documents live in notes/, kept out of git via .git/info/exclude.
+# The working documents live in notes/, which is git-ignored.
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "notes")
+if not os.path.isdir(ROOT):  # a public clone has no working documents; nothing to check
+    raise unittest.SkipTest("notes/ is local-only (.gitignore)")
 
 # The document set. One line each, and the line is the whole justification for
 # the file existing separately from the others.
